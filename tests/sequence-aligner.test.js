@@ -34,3 +34,18 @@ test("handles empty expected and recognized sequences", () => {
   assert.equal(alignFinalizedTokens(["الله"], []).missing, 1);
   assert.equal(alignFinalizedTokens([], ["الله"]).unexpected, 1);
 });
+
+test("classifies a one-word mismatch as one substitution, not two edits", () => {
+  const result = alignFinalizedTokens(["رحمة"], ["رحمه"]);
+  assert.equal(result.substitutions, 1);
+  assert.equal(result.missing, 0);
+  assert.equal(result.unexpected, 0);
+  assert.deepEqual(result.operations.map(item => item.type), ["substitution"]);
+});
+
+test("preserves a later exact match when an earlier word is substituted", () => {
+  const result = alignFinalizedTokens(["بسم", "الله", "الرحمن"], ["بسم", "رحمه", "الرحمن"]);
+  assert.deepEqual(result.operations.map(item => item.type), ["matched", "substitution", "matched"]);
+  assert.equal(result.matched, 2);
+  assert.equal(result.substitutions, 1);
+});
