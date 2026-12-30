@@ -63,7 +63,7 @@ async function verifyInstallation() {
     if (typeof asset.path !== "string" ||
         asset.path.length === 0 ||
         path.isAbsolute(asset.path) ||
-        asset.path.includes("\\\\") ||
+        asset.path.includes("\\") ||
         asset.path.split(/[\\/]/).some(segment => segment === "" || segment === "." || segment === "..") ||
         !Number.isSafeInteger(asset.size) ||
         asset.size <= 0 ||
