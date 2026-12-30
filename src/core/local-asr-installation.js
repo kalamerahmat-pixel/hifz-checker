@@ -95,7 +95,8 @@ export async function checkLocalAsrInstallation({
     reportProgress("runtime", "runtime-assets.json");
   }
 
-  const modelReady = modelFiles.length === required.length && modelFiles.every(file => file.ok);
+  const manifestReady = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && typeof modelManifest?.revision === "string" && modelManifest.revision.length > 0;
+  const modelReady = manifestReady && modelFiles.length === required.length && modelFiles.every(file => file.ok);
   const runtimeReady = runtimeFiles.length > 0 && runtimeFiles.every(file => file.ok);
   onProgress({ phase: "complete", currentPath: "", completed: completedChecks, total: totalChecks + 1, percent: 100 });
   return {
