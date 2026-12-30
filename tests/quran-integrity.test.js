@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateQuranPayload } from "../src/core/quran-integrity.js";
+
+const ayah = (surah, numberInSurah, number, text = "بسم الله") => ({
+  surah: { number: surah }, numberInSurah, number, text
+});
+
+test("accepts a contiguous surah payload", () => {
+  const data = { ayahs: [ayah(1, 1, 1), ayah(1, 2, 2)] };
+  assert.equal(validateQuranPayload(data, { surahNumber: 1 }).length, 2);
+});
+
+test("accepts a juz-like payload beginning mid-surah", () => {
+  const data = { ayahs: [ayah(2, 20, 20), ayah(2, 21, 21), ayah(2, 22, 22)] };
+  assert.equal(validateQuranPayload(data).length, 3);
+});
+
+test("rejects empty payload and empty text", () => {
+  assert.throws(() => validateQuranPayload({ ayahs: [] }), /no ayahs/);
+  assert.throws(() => validateQuranPayload({ ayahs: [ayah(1, 1, 1, " ")] }), /Empty Quran text/);
+});
+
+test("rejects broken global numbering and ayah numbering", () => {
+  assert.throws(() => validateQuranPayload({ ayahs: [ayah(1, 1, 1), ayah(1, 2, 3)] }), /Global ayah sequence break/);
+  assert.throws(() => validateQuranPayload({ ayahs: [ayah(2, 20, 20), ayah(2, 22, 21)] }), /Ayah sequence break/);
+});
+
+test("rejects unexpected surah and invalid surah transition", () => {
+  assert.throws(() => validateQuranPayload({ ayahs: [ayah(2, 1, 8)] }, { surahNumber: 1 }), /Unexpected surah/);
+  assert.throws(() => validateQuranPayload({ ayahs: [ayah(1, 1, 1), ayah(2, 2, 2)] }), /does not start at ayah 1/);
+});
