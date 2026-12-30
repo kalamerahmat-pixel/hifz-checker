@@ -14,6 +14,7 @@ const APP_SHELL=[
   './src/core/asr-dataset.js',
   './src/core/asr-model-candidates.js',
   './src/core/local-asr-model-manifest.js',
+  './docs/local-quran-asr-model-package.md',
   './src/core/audio-resampler.js',
   './src/adapters/local-whisper-adapter.js',
   './src/adapters/transformers-runtime.js',
