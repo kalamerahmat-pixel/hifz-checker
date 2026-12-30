@@ -32,7 +32,13 @@ export async function checkLocalAsrInstallation({
     problems.push({ kind: "model-manifest", path: modelManifestUrl.pathname, message: error?.message || "Unable to read model manifest" });
   }
 
-  const listed = modelManifest?.files && typeof modelManifest.files === "object" ? modelManifest.files : {};
+  if (modelManifest && modelManifest.modelId !== LOCAL_QURAN_ASR_MODEL.id) {
+    problems.push({ kind: "model-manifest", path: modelManifestUrl.pathname, message: "Manifest model ID does not match the configured Quran ASR model" });
+  }
+  if (modelManifest && (typeof modelManifest.revision !== "string" || !modelManifest.revision)) {
+    problems.push({ kind: "model-manifest", path: modelManifestUrl.pathname, message: "Manifest is missing its pinned model revision" });
+  }
+  const listed = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && modelManifest?.files && typeof modelManifest.files === "object" ? modelManifest.files : {};
   const required = LOCAL_QURAN_ASR_MODEL.requiredFiles;
   const modelFiles = [];
   for (const relativePath of required) {
