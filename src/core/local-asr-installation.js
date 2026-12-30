@@ -1,0 +1,89 @@
+import { LOCAL_QURAN_ASR_MODEL } from "./local-asr-model-manifest.js";
+
+function safeRelativePath(value) {
+  return typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.split("/").includes("..");
+}
+
+async function requestHead(fetchImpl, url) {
+  try {
+    const response = await fetchImpl(url, { method: "HEAD", cache: "no-store" });
+    return { ok: response.ok, status: response.status, size: Number(response.headers?.get?.("content-length")) || null };
+  } catch (error) {
+    return { ok: false, status: 0, error: error?.message || "Network request failed" };
+  }
+}
+
+export async function checkLocalAsrInstallation({
+  baseUrl = "./",
+  fetchImpl = globalThis.fetch
+} = {}) {
+  if (typeof fetchImpl !== "function") throw new TypeError("A fetch implementation is required");
+  const root = new URL(baseUrl, globalThis.location?.href || "http://localhost/");
+  const modelRoot = new URL(`models/${LOCAL_QURAN_ASR_MODEL.folder}/`, root);
+  const wasmRoot = new URL("vendor/onnxruntime/", root);
+  const problems = [];
+  const modelManifestUrl = new URL("download-manifest.json", modelRoot);
+  let modelManifest = null;
+  try {
+    const response = await fetchImpl(modelManifestUrl, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    modelManifest = await response.json();
+  } catch (error) {
+    problems.push({ kind: "model-manifest", path: modelManifestUrl.pathname, message: error?.message || "Unable to read model manifest" });
+  }
+
+  const listed = modelManifest?.files && typeof modelManifest.files === "object" ? modelManifest.files : {};
+  const required = LOCAL_QURAN_ASR_MODEL.requiredFiles;
+  const modelFiles = [];
+  for (const relativePath of required) {
+    const metadata = listed[relativePath];
+    if (!metadata || !Number.isSafeInteger(metadata.size) || metadata.size <= 0 || !/^[a-f0-9]{40}$|^[a-f0-9]{64}$/i.test(metadata.hash || "")) {
+      modelFiles.push({ path: relativePath, ok: false, reason: "Missing or invalid verified download-manifest entry" });
+      problems.push({ kind: "model-file", path: relativePath, message: "No valid verified download-manifest entry" });
+      continue;
+    }
+    if (!safeRelativePath(relativePath)) throw new Error(`Unsafe model path in manifest: ${relativePath}`);
+    const result = await requestHead(fetchImpl, new URL(relativePath.split("/").map(encodeURIComponent).join("/"), modelRoot));
+    const sizeMatches = result.size === null || result.size === metadata.size;
+    const ok = result.ok && sizeMatches;
+    modelFiles.push({ path: relativePath, ok, expectedSize: metadata.size, actualSize: result.size, status: result.status });
+    if (!ok) problems.push({ kind: "model-file", path: relativePath, message: result.ok ? "File size does not match download manifest" : `File unavailable (HTTP ${result.status})` });
+  }
+
+  const runtimeManifestUrl = new URL("runtime-assets.json", wasmRoot);
+  const runtimeFiles = [];
+  try {
+    const response = await fetchImpl(runtimeManifestUrl, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const runtimeManifest = await response.json();
+    if (runtimeManifest?.package !== "onnxruntime-web" || !Array.isArray(runtimeManifest.files) || runtimeManifest.files.length === 0) {
+      throw new Error("Invalid or empty ONNX Runtime asset inventory");
+    }
+    for (const asset of runtimeManifest.files) {
+      if (!safeRelativePath(asset.path) || !Number.isSafeInteger(asset.size) || asset.size <= 0 || !/^[a-f0-9]{64}$/i.test(asset.sha256 || "")) {
+        problems.push({ kind: "runtime-file", path: String(asset.path), message: "Invalid runtime asset metadata" });
+        runtimeFiles.push({ path: asset.path, ok: false });
+        continue;
+      }
+      const result = await requestHead(fetchImpl, new URL(encodeURIComponent(asset.path), wasmRoot));
+      const ok = result.ok && (result.size === null || result.size === asset.size);
+      runtimeFiles.push({ path: asset.path, ok, expectedSize: asset.size, actualSize: result.size, status: result.status });
+      if (!ok) problems.push({ kind: "runtime-file", path: asset.path, message: result.ok ? "File size does not match runtime inventory" : `File unavailable (HTTP ${result.status})` });
+    }
+  } catch (error) {
+    problems.push({ kind: "runtime-manifest", path: runtimeManifestUrl.pathname, message: error?.message || "Unable to read runtime asset inventory" });
+  }
+
+  const modelReady = modelFiles.length === required.length && modelFiles.every(file => file.ok);
+  const runtimeReady = runtimeFiles.length > 0 && runtimeFiles.every(file => file.ok);
+  return {
+    ready: modelReady && runtimeReady,
+    modelReady,
+    runtimeReady,
+    modelId: LOCAL_QURAN_ASR_MODEL.id,
+    modelRevision: modelManifest?.revision || null,
+    modelFiles,
+    runtimeFiles,
+    problems
+  };
+}
