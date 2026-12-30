@@ -47,3 +47,46 @@ test("reports progress and finishes at 100 percent", async () => {
   assert.ok(updates.some(step => step.phase === "model"));
   assert.ok(updates.some(step => step.phase === "runtime"));
 });
+
+
+test("checks nested runtime asset paths without encoding path separators", async () => {
+  const seen = [];
+  const baseFetch = fakeFetch();
+  const fetchImpl = async (input, options = {}) => {
+    const url = new URL(input);
+    seen.push(url.pathname);
+    if (url.pathname.endsWith("/runtime-assets.json")) {
+      return { ok: true, json: async () => ({
+        package: "onnxruntime-web",
+        files: [{ path: "nested/ort-wasm.wasm", size: 200, sha256: "c".repeat(64) }]
+      }) };
+    }
+    if (url.pathname.endsWith("/nested/ort-wasm.wasm")) {
+      return { ok: true, headers: { get: () => "200" } };
+    }
+    return baseFetch(input, options);
+  };
+  const result = await checkLocalAsrInstallation({ fetchImpl });
+  assert.equal(result.runtimeReady, true);
+  assert.ok(seen.some(path => path.endsWith("/vendor/onnxruntime/nested/ort-wasm.wasm")));
+});
+
+test("rejects unsafe runtime asset paths before requesting them", async () => {
+  const baseFetch = fakeFetch();
+  let unsafeRequested = false;
+  const fetchImpl = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/runtime-assets.json")) {
+      return { ok: true, json: async () => ({
+        package: "onnxruntime-web",
+        files: [{ path: "../outside.wasm", size: 200, sha256: "d".repeat(64) }]
+      }) };
+    }
+    if (url.pathname.includes("outside.wasm")) unsafeRequested = true;
+    return baseFetch(input, options);
+  };
+  const result = await checkLocalAsrInstallation({ fetchImpl });
+  assert.equal(result.runtimeReady, false);
+  assert.equal(unsafeRequested, false);
+  assert.ok(result.problems.some(problem => problem.kind === "runtime-file"));
+});
