@@ -9,7 +9,8 @@ const APP_SHELL=[
   './src/core/segment-window-aligner.js',
   './src/core/quran-integrity.js',
   './src/core/quran-cache.js',
-  './src/core/offline-asr-contract.js'
+  './src/core/offline-asr-contract.js',
+  './src/core/asr-evaluation.js'
 ];
 
 self.addEventListener('install',event=>{
