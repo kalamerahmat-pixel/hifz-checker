@@ -467,6 +467,7 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
 
 <script type="module">
 import { normalizeArabicToken, matchesArabicToken } from "./src/core/arabic-normalization.js";
+import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -745,17 +746,22 @@ function listen(){
   rec.interimResults=true;
   used={};
   rec.onresult=e=>{
-    arm();clearTimeout(pend);
+    arm();
+    clearTimeout(pend);
     for(let r=e.resultIndex;r<e.results.length;r++){
-      const res=e.results[r],tk=norm(res[0].transcript).split(/\s+/).filter(Boolean);
-      $('heard').textContent=res[0].transcript;
+      const res=e.results[r];
+      $('heard').textContent=res[0]?.transcript||'';
+
+      // Interim hypotheses change while the speaker is still reciting.
+      // Show them for feedback, but never advance the cursor or report mistakes.
+      if(!res.isFinal) continue;
+
+      const tk=finalizedArabicTokens(res)||[];
       let i=used[r]||0;
-      for(;i<tk.length&&on&&!talking;i++)if(!(tw()?track:check)(tk[i],!res.isFinal&&i===tk.length-1))break;
+      for(;i<tk.length&&on&&!talking;i++){
+        if(!(tw()?track:check)(tk[i],false)) break;
+      }
       used[r]=i;
-      // Fast 500ms pending-word judgment without waiting for the next word
-      const t=tk[i];
-      if(!res.isFinal&&on&&!talking&&t&&i===tk.length-1&&words[p]&&!words[p].n.startsWith(t))
-        pend=setTimeout(()=>{if(on&&!talking){used[r]=i+1;(tw()?track:check)(t,false)}},500);
     }
   };
   rec.onerror=e=>{
