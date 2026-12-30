@@ -28,7 +28,7 @@ models/
       decoder_model_merged_quantized.onnx
 ```
 
-The complete file list is encoded in `src/core/local-asr-model-manifest.js`. A missing file must be treated as an incomplete installation.
+The Transformers.js runtime is configured with `env.localModelPath` pointing at the app-level `models/` directory and uses the folder name `whisper-base-ar-quran-onnx` as its local model identifier.\n\nThe complete file list is encoded in `src/core/local-asr-model-manifest.js`. A missing file must be treated as an incomplete installation.
 
 ## Important
 
