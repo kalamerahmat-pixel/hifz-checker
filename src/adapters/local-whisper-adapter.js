@@ -1,8 +1,9 @@
 import { validateOfflineAsrResult } from "../core/offline-asr-contract.js";
 import { createTransformersPipelineFactory } from "./transformers-runtime.js";
+import { LOCAL_QURAN_ASR_MODEL } from "../core/local-asr-model-manifest.js";
 
 export const LOCAL_ASR_MODEL_PATH = "./models/whisper-base-ar-quran-onnx/";
-export const LOCAL_ASR_MODEL_ID = "onnx-community/whisper-base-ar-quran-ONNX";
+export const LOCAL_ASR_MODEL_ID = LOCAL_QURAN_ASR_MODEL.id;
 
 export function inspectLocalAsrRuntime(env = globalThis) {
   const hasWebAssembly = typeof env.WebAssembly === "object";
@@ -43,7 +44,8 @@ export function createLocalWhisperAdapter({
         const factory = pipelineFactory || await createTransformersPipelineFactory();
         pipeline = await factory("automatic-speech-recognition", modelPath, {
           device,
-          local_files_only: true
+          local_files_only: true,
+          dtype: LOCAL_QURAN_ASR_MODEL.dtype
         });
         if (typeof pipeline !== "function") throw new Error("ASR pipeline factory returned an invalid pipeline");
         return "ready";
