@@ -15,7 +15,15 @@ export const QURAN_SURAH_AYAH_COUNTS = Object.freeze([
   19, 26, 30, 20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4,
   7, 3, 6, 3, 5, 4, 5, 6
 ]);
-\nexport function validateQuranPayload(data, { surahNumber = null } = {}) {
+
+export const QURAN_SURAH_GLOBAL_STARTS = Object.freeze(
+  QURAN_SURAH_AYAH_COUNTS.reduce((starts, count, index) => {
+    starts.push(index === 0 ? 1 : starts[index - 1] + QURAN_SURAH_AYAH_COUNTS[index - 1]);
+    return starts;
+  }, [])
+);
+
+export function validateQuranPayload(data, { surahNumber = null } = {}) {
   if (!data || !Array.isArray(data.ayahs) || data.ayahs.length === 0) {
     throw new Error("Quran payload has no ayahs");
   }
@@ -38,6 +46,10 @@ export const QURAN_SURAH_AYAH_COUNTS = Object.freeze([
     }
     if (!Number.isInteger(global) || global < 1) {
       throw new Error(`Invalid global ayah number at index ${index}`);
+    }
+    const expectedGlobal = QURAN_SURAH_GLOBAL_STARTS[surah - 1] + ayahInSurah - 1;
+    if (global !== expectedGlobal) {
+      throw new Error(`Global ayah number mismatch at index ${index}: expected ${expectedGlobal}, got ${global}`);
     }
     if (!text) throw new Error(`Empty Quran text at index ${index}`);
     if (surahNumber != null && surah !== surahNumber) {
