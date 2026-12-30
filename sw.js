@@ -1,4 +1,4 @@
-const CACHE_NAME='hifz-checker-shell-v3';
+const CACHE_NAME='hifz-checker-shell-v4';
 const APP_SHELL=[
   './',
   './index.html',
@@ -7,6 +7,7 @@ const APP_SHELL=[
   './src/core/ayah-coverage.js',
   './src/core/session-report.js',
   './src/core/segment-window-aligner.js',
+  './src/core/ayah-phrase-index.js',
   './src/core/quran-integrity.js',
   './src/core/tanzil-simple-reference.js',
   './data/quran-simple.txt',
