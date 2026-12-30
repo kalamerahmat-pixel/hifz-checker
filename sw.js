@@ -10,7 +10,8 @@ const APP_SHELL=[
   './src/core/quran-integrity.js',
   './src/core/quran-cache.js',
   './src/core/offline-asr-contract.js',
-  './src/core/asr-evaluation.js'
+  './src/core/asr-evaluation.js',
+  './src/core/asr-dataset.js'
 ];
 
 self.addEventListener('install',event=>{
