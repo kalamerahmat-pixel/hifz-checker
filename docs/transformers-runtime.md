@@ -12,7 +12,7 @@ Every pipeline request must also set `local_files_only: true`. Missing local mod
 
 ## Required local runtime assets
 
-The ONNX Runtime Web WASM binaries shipped as dependencies must be copied into `vendor/onnxruntime/` during the build/package step. The exact filenames depend on the resolved ONNX Runtime Web dependency version; copy the package's actual WASM assets rather than guessing names. This repository currently does not contain those binaries.
+Run `npm run prepare:wasm` after `npm install`. The script resolves the installed `onnxruntime-web` dependency and copies its actual `.wasm` files into `vendor/onnxruntime/`. The exact filenames depend on the resolved ONNX Runtime Web dependency version; copy the package's actual WASM assets rather than guessing names. This repository currently does not contain those binaries.
 
 ## Important limitations
 
