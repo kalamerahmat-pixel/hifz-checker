@@ -420,6 +420,7 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
   <section class="card">
     <h2 style="margin-top:0">Ghalti Report Form</h2>
     <p id="summary" dir="rtl"></p>
+    <p id="reportInsights" class="muted" aria-live="polite"></p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -469,6 +470,7 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
 import { normalizeArabicToken, matchesArabicToken } from "./src/core/arabic-normalization.js";
 import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
 import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
+import { summarizeSessionReport } from "./src/core/session-report.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -574,6 +576,10 @@ function addReport(w,type){
 function renderReport(){
   const body=$('reportBody');
   body.textContent='';
+  const insight=summarizeSessionReport(report);
+  $('reportInsights').textContent=insight.totalEvents
+    ? `Recorded events: ${insight.totalEvents} | Unique ayahs: ${insight.uniqueAyahs} | Mistakes: ${insight.types.Mistake} | Forgot: ${insight.types.Forgot} | Skipped: ${insight.types.Skipped}`
+    : 'Session analytics will appear here when errors are recorded.';
   if(!report.length){
     const tr=document.createElement('tr');
     const td=document.createElement('td');
