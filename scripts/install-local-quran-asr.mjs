@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function runStep(label, script) {
   return new Promise((resolve, reject) => {
-    console.log("\\n==> " + label);
+    console.log("\n==> " + label);
     const child = spawn(process.execPath, [path.join(root, script)], {
       cwd: root,
       stdio: "inherit",
@@ -28,7 +28,7 @@ async function verifyFile(filePath, expectedSize, expectedHash, algorithm) {
   if (!absolute.startsWith(root + path.sep)) throw new Error("Unsafe asset path: " + filePath);
   const bytes = await readFile(absolute);
   if (bytes.length !== expectedSize) throw new Error("Size mismatch: " + filePath);
-  const digest = createHash(algorithm).update(algorithm === "sha1" && expectedHash.gitBlob ? Buffer.concat([Buffer.from("blob " + bytes.length + "\\0"), bytes]) : bytes).digest("hex");
+  const digest = createHash(algorithm).update(algorithm === "sha1" && expectedHash.gitBlob ? Buffer.concat([Buffer.from("blob " + bytes.length + "\0"), bytes]) : bytes).digest("hex");
   if (digest !== expectedHash.value) throw new Error("Integrity mismatch: " + filePath);
 }
 
@@ -61,7 +61,7 @@ async function verifyInstallation() {
     const digest = createHash("sha256").update(bytes).digest("hex");
     if (digest !== asset.sha256) throw new Error("ONNX Runtime asset SHA-256 mismatch: " + asset.path);
   }
-  console.log("\\nInstallation verified.");
+  console.log("\nInstallation verified.");
   console.log("Model: " + modelManifest.modelId);
   console.log("Pinned revision: " + modelManifest.revision);
   console.log("Model files: " + LOCAL_QURAN_ASR_MODEL.requiredFiles.length);
@@ -73,6 +73,6 @@ try {
   await runStep("Prepare local ONNX Runtime WASM assets", "scripts/copy-onnx-wasm.mjs");
   await verifyInstallation();
 } catch (error) {
-  console.error("\\nLocal Quran ASR installation failed:", error.message);
+  console.error("\nLocal Quran ASR installation failed:", error.message);
   process.exitCode = 1;
 }
