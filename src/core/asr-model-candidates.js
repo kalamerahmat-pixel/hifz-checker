@@ -8,7 +8,7 @@ export const ASR_MODEL_CANDIDATES = Object.freeze([
     quantizedEncoderApproxMb: 22.1,
     quantizedDecoderApproxMb: 75.7,
     quranDomain: true,
-    status: "candidate-not-integrated",
+    status: "local-package-manifest-defined-not-installed",
     caveats: [
       "Model card claims browser and edge offline inference; verify actual browser compatibility.",
       "Weights alone are approximately 97.8 MB; tokenizer, config, runtime and cache add more.",
