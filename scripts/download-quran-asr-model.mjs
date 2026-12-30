@@ -44,17 +44,17 @@ if (missing.length) throw new Error(`Model revision ${revision} is missing requi
 const expectedHashes = new Map();
 for (const file of required) {
   const entry = byPath.get(file);
-  const hash = entry.lfs?.oid?.replace(/^sha256:/, "") || entry.oid;
-  if (!/^[a-f0-9]{64}$/i.test(hash || "")) {
-    throw new Error(`No SHA-256 LFS digest available for ${file}; refusing unverified download`);
-  }
+  const isLfs = typeof entry.lfs?.oid === "string";
+  const hash = isLfs ? entry.lfs.oid.replace(/^sha256:/, "") : entry.oid;
+  const validHash = isLfs ? /^[a-f0-9]{64}$/i.test(hash || "") : /^[a-f0-9]{40}$/i.test(hash || "");
+  if (!validHash) throw new Error(`No supported upstream integrity digest available for ${file}; refusing download`);
   if (!Number.isSafeInteger(entry.size) || entry.size <= 0) throw new Error(`Invalid file size for ${file}`);
-  expectedHashes.set(file, { hash: hash.toLowerCase(), size: entry.size });
+  expectedHashes.set(file, { hash: hash.toLowerCase(), size: entry.size, algorithm: isLfs ? "sha256" : "git-sha1" });
 }
 
 await mkdir(targetRoot, { recursive: true });
 for (const file of required) {
-  const { hash: expectedHash, size: expectedSize } = expectedHashes.get(file);
+  const { hash: expectedHash, size: expectedSize, algorithm } = expectedHashes.get(file);
   const destination = path.resolve(targetRoot, file);
   if (!destination.startsWith(targetRoot + path.sep)) throw new Error(`Unsafe model file path: ${file}`);
   await mkdir(path.dirname(destination), { recursive: true });
@@ -64,7 +64,8 @@ for (const file of required) {
   const url = `https://huggingface.co/${modelId}/resolve/${revision}/${file}`;
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) throw new Error(`Download failed for ${file}: HTTP ${response.status}`);
-  const digest = createHash("sha256");
+  const digest = createHash(algorithm === "sha256" ? "sha256" : "sha1");
+  if (algorithm === "git-sha1") digest.update("blob " + expectedSize + String.fromCharCode(0));
   let bytes = 0;
   const verifier = new Transform({
     transform(chunk, encoding, callback) {
@@ -77,7 +78,7 @@ for (const file of required) {
     await pipeline(response.body, verifier, createWriteStream(temporary));
     const actualHash = digest.digest("hex");
     if (bytes !== expectedSize) throw new Error(`Size mismatch for ${file}: expected ${expectedSize}, got ${bytes}`);
-    if (actualHash !== expectedHash) throw new Error(`SHA-256 mismatch for ${file}`);
+    if (actualHash !== expectedHash) throw new Error(`${algorithm} mismatch for ${file}`);
     await rename(temporary, destination);
     console.log(`Verified ${file} (${bytes} bytes)`);
   } catch (error) {
