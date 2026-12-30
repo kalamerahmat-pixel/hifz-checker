@@ -465,7 +465,9 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
   <button id="reset">Restart</button>
 </nav>
 
-<script>
+<script type="module">
+import { normalizeArabicToken, matchesArabicToken } from "./src/core/arabic-normalization.js";
+
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
@@ -473,10 +475,8 @@ let words=[],p=0,mistakes=0,forgot=0,flagged=-1,on=false,rec,timer,used={},ctx,s
 let intro=false,pre=[],report=[],talking=false,voice=new Audio(),pend,player;
 let base=[0,0,0];
 
-// Arabic normalization: strip tashkeel/harakaat, unify Alef, Ya, Ta Marbuta, Hamza
-const norm=s=>s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'')
-  .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
-  .replace(/[^\u0621-\u064A ]/g,'').trim();
+// Conservative Arabic normalization shared with the tested 2.0 core.
+const norm=normalizeArabicToken;
 
 // Huroof-e-Muqatta'at dictionary
 const letters={
@@ -490,7 +490,8 @@ const reciterId=()=>($('reciter')&&$('reciter').value)||'ar.husary';
 const clip=w=>`https://cdn.islamic.network/quran/audio/128/${reciterId()}/${w.g}.mp3`;
 
 function close(a,b){
-  if(a===b)return true;
+  if(matchesArabicToken(a,b))return true;
+  // Optional legacy leniency is explicit and disabled by default.
   if(!$('lenient').checked||b.length<5||Math.abs(a.length-b.length)>1)return false;
   let i=0;while(a[i]===b[i])i++;
   return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i);
@@ -656,7 +657,9 @@ function advance(n){
 // ===== Taraweeh (hadr) mode: follow fast recitation, judge ayah by ayah =====
 let done=0,prevTok='',checked=0;
 const tw=()=>$('taraweeh').checked;
-const near=(a,b)=>a===b||(b.length>=4&&Math.abs(a.length-b.length)<=1&&(()=>{let i=0;while(a[i]===b[i])i++;return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)})());
+// Taraweeh tracking uses exact normalized tokens. Fuzzy matches here can silently
+// advance the cursor over a genuinely different Quranic word.
+const near=(a,b)=>matchesArabicToken(a,b);
 function track(t,unsure){
   if(p>=words.length)return true;
   if(pre.length){const k=pre.indexOf(t);if(k>=0&&k<3){pre=pre.slice(k+1);return true}if(unsure)return false;pre=[]}
@@ -666,7 +669,7 @@ function track(t,unsure){
     if(t==='بسم'){pre='الله الرحمن الرحيم'.split(' ');return true}
     if(t==='اعوذ'){pre='بالله من الشيطان الرجيم'.split(' ');return true}
     // two words in a row may jump far ahead; one long word only a little
-    if(prevTok)for(let i=p+1;i<Math.min(words.length,p+150);i++)if(near(t,words[i].n)&&near(prevTok,words[i-1].n)){at=i;words[i-1].hit=true;break}
+    if(prevTok)for(let i=p+1;i<Math.min(words.length,p+13);i++)if(near(t,words[i].n)&&near(prevTok,words[i-1].n)){at=i;words[i-1].hit=true;break}
     if(at<0&&t.length>=4&&p>0)for(let i=p+1;i<Math.min(words.length,p+4);i++)if(near(t,words[i].n)){at=i;break}
   }
   if(at<0){if(unsure)return false;prevTok=t;return true}
