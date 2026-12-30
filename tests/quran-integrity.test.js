@@ -30,3 +30,13 @@ test("rejects unexpected surah and invalid surah transition", () => {
   assert.throws(() => validateQuranPayload({ ayahs: [ayah(2, 1, 8)] }, { surahNumber: 1 }), /Unexpected surah/);
   assert.throws(() => validateQuranPayload({ ayahs: [ayah(1, 1, 1), ayah(2, 2, 2)] }), /does not start at ayah 1/);
 });
+
+test("rejects a truncated complete-surah payload", () => {
+  const data = { ayahs: [ayah(1, 1, 1), ayah(1, 2, 2)] };
+  assert.throws(() => validateQuranPayload(data, { surahNumber: 1 }), /expected 7/);
+});
+
+test("still accepts juz payloads that begin mid-surah", () => {
+  const data = { ayahs: [ayah(2, 20, 20), ayah(2, 21, 21)] };
+  assert.equal(validateQuranPayload(data).length, 2);
+});
