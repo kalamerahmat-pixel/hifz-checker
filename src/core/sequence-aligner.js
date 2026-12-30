@@ -8,7 +8,7 @@ import { normalizeArabicToken } from "./arabic-normalization.js";
  * be passed here; callers must wait for finalized recognition segments.
  *
  * Costs: exact match 0, missing expected token 1, unexpected ASR token 1,
- * substitution 2. Ties prefer exact match, then missing, then unexpected.
+ * substitution 2. Ties prefer exact matches, then a one-token substitution, then missing, then unexpected.
  */
 export function alignFinalizedTokens(expectedTokens, recognizedTokens) {
   const expected = expectedTokens.map(normalizeArabicToken).filter(Boolean);
@@ -36,9 +36,9 @@ export function alignFinalizedTokens(expectedTokens, recognizedTokens) {
       }
 
       const choices = [
-        { value: cost[i - 1][j] + 1, action: "missing", priority: 0 },
-        { value: cost[i][j - 1] + 1, action: "unexpected", priority: 1 },
-        { value: cost[i - 1][j - 1] + 2, action: "substitution", priority: 2 }
+        { value: cost[i - 1][j - 1] + 2, action: "substitution", priority: 0 },
+        { value: cost[i - 1][j] + 1, action: "missing", priority: 1 },
+        { value: cost[i][j - 1] + 1, action: "unexpected", priority: 2 }
       ].sort((a, b) => a.value - b.value || a.priority - b.priority);
 
       cost[i][j] = choices[0].value;
