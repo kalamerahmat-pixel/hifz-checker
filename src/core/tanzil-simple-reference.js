@@ -29,7 +29,7 @@ export function parseTanzilSimpleText(sourceText) {
   let previousAyah = 0;
 
   for (const [lineIndex, rawLine] of sourceText.split(/\r?\n/).entries()) {
-    const line = rawLine.trim();
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
     if (!line || line.startsWith("#")) continue;
 
     const first = line.indexOf("|");
