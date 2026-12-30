@@ -43,8 +43,8 @@ export async function checkLocalAsrInstallation({
   if (modelManifest && modelManifest.modelId !== LOCAL_QURAN_ASR_MODEL.id) {
     problems.push({ kind: "model-manifest", path: modelManifestUrl.pathname, message: "Manifest model ID does not match the configured Quran ASR model" });
   }
-  if (modelManifest && (typeof modelManifest.revision !== "string" || !modelManifest.revision)) {
-    problems.push({ kind: "model-manifest", path: modelManifestUrl.pathname, message: "Manifest is missing its pinned model revision" });
+  if (modelManifest && (typeof modelManifest.revision !== "string" || !/^[a-f0-9]{40}$/i.test(modelManifest.revision))) {
+    problems.push({ kind: "model-manifest", path: modelManifestUrl.pathname, message: "Manifest is missing a valid immutable 40-character model revision" });
   }
   const listed = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && modelManifest?.files && typeof modelManifest.files === "object" ? modelManifest.files : {};
   const required = LOCAL_QURAN_ASR_MODEL.requiredFiles;
@@ -66,7 +66,14 @@ export async function checkLocalAsrInstallation({
   reportProgress("model", "download-manifest.json");
   for (const relativePath of required) {
     const metadata = listed[relativePath];
-    if (!metadata || !Number.isSafeInteger(metadata.size) || metadata.size <= 0 || !/^[a-f0-9]{40}$|^[a-f0-9]{64}$/i.test(metadata.hash || "")) {
+    const supportedAlgorithm = metadata?.algorithm === "sha1" || metadata?.algorithm === "sha256";
+    const expectedHashLength = metadata?.algorithm === "sha1" ? 40 : metadata?.algorithm === "sha256" ? 64 : 0;
+    if (!metadata ||
+        !Number.isSafeInteger(metadata.size) ||
+        metadata.size <= 0 ||
+        !supportedAlgorithm ||
+        (metadata.hash || "").length !== expectedHashLength ||
+        !/^[a-f0-9]+$/i.test(metadata.hash || "")) {
       modelFiles.push({ path: relativePath, ok: false, reason: "Missing or invalid verified download-manifest entry" });
       problems.push({ kind: "model-file", path: relativePath, message: "No valid verified download-manifest entry" });
       completedChecks += 1;
@@ -117,7 +124,7 @@ export async function checkLocalAsrInstallation({
     reportProgress("runtime", "runtime-assets.json");
   }
 
-  const manifestReady = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && typeof modelManifest?.revision === "string" && modelManifest.revision.length > 0;
+  const manifestReady = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && typeof modelManifest?.revision === "string" && /^[a-f0-9]{40}$/i.test(modelManifest.revision);
   const modelReady = manifestReady && modelFiles.length === required.length && modelFiles.every(file => file.ok);
   const runtimeReady = runtimeFiles.length > 0 && runtimeFiles.every(file => file.ok);
   const finalTotal = required.length + runtimeCheckCount;
