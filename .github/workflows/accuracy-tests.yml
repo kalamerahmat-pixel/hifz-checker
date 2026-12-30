@@ -21,5 +21,7 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Prepare local ONNX WASM assets
+        run: npm run prepare:wasm
       - name: Run accuracy tests
         run: npm test
