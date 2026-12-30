@@ -15,9 +15,11 @@ async function requestHead(fetchImpl, url) {
 
 export async function checkLocalAsrInstallation({
   baseUrl = "./",
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  onProgress = () => {}
 } = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("A fetch implementation is required");
+  if (typeof onProgress !== "function") throw new TypeError("onProgress must be a function");
   const root = new URL(baseUrl, globalThis.location?.href || "http://localhost/");
   const modelRoot = new URL(`models/${LOCAL_QURAN_ASR_MODEL.folder}/`, root);
   const wasmRoot = new URL("vendor/onnxruntime/", root);
@@ -41,11 +43,17 @@ export async function checkLocalAsrInstallation({
   const listed = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && modelManifest?.files && typeof modelManifest.files === "object" ? modelManifest.files : {};
   const required = LOCAL_QURAN_ASR_MODEL.requiredFiles;
   const modelFiles = [];
+  const totalChecks = required.length;
+  let completedChecks = 0;
+  const reportProgress = (phase, currentPath = "") => onProgress({ phase, currentPath, completed: completedChecks, total: totalChecks + 1, percent: Math.round(completedChecks / (totalChecks + 1) * 100) });
+  reportProgress("model", "download-manifest.json");
   for (const relativePath of required) {
     const metadata = listed[relativePath];
     if (!metadata || !Number.isSafeInteger(metadata.size) || metadata.size <= 0 || !/^[a-f0-9]{40}$|^[a-f0-9]{64}$/i.test(metadata.hash || "")) {
       modelFiles.push({ path: relativePath, ok: false, reason: "Missing or invalid verified download-manifest entry" });
       problems.push({ kind: "model-file", path: relativePath, message: "No valid verified download-manifest entry" });
+      completedChecks += 1;
+      reportProgress("model", relativePath);
       continue;
     }
     if (!safeRelativePath(relativePath)) throw new Error(`Unsafe model path in manifest: ${relativePath}`);
@@ -54,8 +62,11 @@ export async function checkLocalAsrInstallation({
     const ok = result.ok && sizeMatches;
     modelFiles.push({ path: relativePath, ok, expectedSize: metadata.size, actualSize: result.size, status: result.status });
     if (!ok) problems.push({ kind: "model-file", path: relativePath, message: result.ok ? "File size does not match download manifest" : `File unavailable (HTTP ${result.status})` });
+    completedChecks += 1;
+    reportProgress("model", relativePath);
   }
 
+  reportProgress("runtime", "runtime-assets.json");
   const runtimeManifestUrl = new URL("runtime-assets.json", wasmRoot);
   const runtimeFiles = [];
   try {
@@ -75,13 +86,18 @@ export async function checkLocalAsrInstallation({
       const ok = result.ok && (result.size === null || result.size === asset.size);
       runtimeFiles.push({ path: asset.path, ok, expectedSize: asset.size, actualSize: result.size, status: result.status });
       if (!ok) problems.push({ kind: "runtime-file", path: asset.path, message: result.ok ? "File size does not match runtime inventory" : `File unavailable (HTTP ${result.status})` });
+      completedChecks += 1;
+      reportProgress("runtime", asset.path);
     }
   } catch (error) {
     problems.push({ kind: "runtime-manifest", path: runtimeManifestUrl.pathname, message: error?.message || "Unable to read runtime asset inventory" });
+    completedChecks += 1;
+    reportProgress("runtime", "runtime-assets.json");
   }
 
   const modelReady = modelFiles.length === required.length && modelFiles.every(file => file.ok);
   const runtimeReady = runtimeFiles.length > 0 && runtimeFiles.every(file => file.ok);
+  onProgress({ phase: "complete", currentPath: "", completed: completedChecks, total: totalChecks + 1, percent: 100 });
   return {
     ready: modelReady && runtimeReady,
     modelReady,
