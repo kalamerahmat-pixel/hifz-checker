@@ -38,3 +38,15 @@ The Transformers.js runtime is configured with `env.localModelPath` pointing at 
 - The app must not fall back to remote model downloads during inference.
 - Model output is transcription only, not Tajweed judgement or an authoritative Hifz error decision.
 - Confirm the exact Transformers.js local directory resolution and run a real offline browser smoke test before declaring the model installed.
+
+## Download and verify the upstream model
+
+After `npm install`, run:
+
+```sh
+npm run download:quran-model
+```
+
+The downloader queries the Hugging Face model API, resolves the current repository revision to an immutable commit SHA, reads each required file's LFS SHA-256 and byte size, downloads from that exact revision, and verifies both size and SHA-256 before moving each file into place. It refuses files without a SHA-256 digest. It writes a local `download-manifest.json` recording the resolved revision and verified file hashes.
+
+The downloader requires internet access for the initial model download. Once the verified files and ONNX Runtime WASM assets are packaged into the app, inference can be tested offline. The downloaded model files are not committed to Git.
