@@ -12,7 +12,8 @@ const APP_SHELL=[
   './src/core/offline-asr-contract.js',
   './src/core/asr-evaluation.js',
   './src/core/asr-dataset.js',
-  './src/core/asr-model-candidates.js'
+  './src/core/asr-model-candidates.js',
+  './src/adapters/local-whisper-adapter.js'
 ];
 
 self.addEventListener('install',event=>{
