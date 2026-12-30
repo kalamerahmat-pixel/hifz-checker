@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
-import { readdir, mkdir, copyFile, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readdir, mkdir, copyFile, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,7 +41,14 @@ const wasmFiles = await collectWasm(ortRoot);
 if (wasmFiles.length === 0) throw new Error("No ONNX Runtime WASM binaries found in installed dependency");
 const destination = path.resolve(here, "../vendor/onnxruntime");
 await mkdir(destination, { recursive: true });
+const assets = [];
 for (const file of wasmFiles) {
-  await copyFile(file, path.join(destination, path.basename(file)));
+  const name = path.basename(file);
+  const target = path.join(destination, name);
+  await copyFile(file, target);
+  const bytes = await readFile(target);
+  assets.push({ path: name, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") });
 }
-console.log(`Copied ${wasmFiles.length} ONNX Runtime WASM file(s) to vendor/onnxruntime`);
+assets.sort((a, b) => a.path.localeCompare(b.path));
+await writeFile(path.join(destination, "runtime-assets.json"), JSON.stringify({ package: "onnxruntime-web", files: assets }, null, 2) + "\n", "utf8");
+console.log(`Copied and indexed ${wasmFiles.length} ONNX Runtime WASM file(s) to vendor/onnxruntime`);
