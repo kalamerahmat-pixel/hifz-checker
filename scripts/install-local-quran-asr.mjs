@@ -43,7 +43,14 @@ async function verifyInstallation() {
     if (!entry || !Number.isSafeInteger(entry.size) || !/^[a-f0-9]{40}$|^[a-f0-9]{64}$/i.test(entry.hash || "")) {
       throw new Error("Missing or invalid model verification entry: " + relativePath);
     }
-    const algorithm = entry.algorithm === "sha256" ? "sha256" : "sha1";
+    if (!["sha1", "sha256"].includes(entry.algorithm)) {
+      throw new Error("Unsupported model verification algorithm: " + relativePath);
+    }
+    const algorithm = entry.algorithm;
+    const expectedHashLength = algorithm === "sha256" ? 64 : 40;
+    if (entry.hash.length !== expectedHashLength) {
+      throw new Error("Model verification digest length does not match its algorithm: " + relativePath);
+    }
     await verifyFile(path.join("models", LOCAL_QURAN_ASR_MODEL.folder, relativePath), entry.size, { value: entry.hash, gitBlob: algorithm === "sha1" }, algorithm);
   }
 
@@ -53,10 +60,21 @@ async function verifyInstallation() {
     throw new Error("ONNX Runtime asset inventory is missing or invalid");
   }
   for (const asset of runtimeManifest.files) {
-    if (!asset.path || !Number.isSafeInteger(asset.size) || !/^[a-f0-9]{64}$/i.test(asset.sha256 || "")) {
-      throw new Error("Invalid ONNX Runtime asset metadata");
+    if (typeof asset.path !== "string" ||
+        asset.path.length === 0 ||
+        path.isAbsolute(asset.path) ||
+        asset.path.includes("\\\\") ||
+        asset.path.split(/[\\/]/).some(segment => segment === "" || segment === "." || segment === "..") ||
+        !Number.isSafeInteger(asset.size) ||
+        asset.size <= 0 ||
+        !/^[a-f0-9]{64}$/i.test(asset.sha256 || "")) {
+      throw new Error("Invalid ONNX Runtime asset metadata: " + asset.path);
     }
-    const bytes = await readFile(path.join(runtimeRoot, asset.path));
+    const absoluteAssetPath = path.resolve(runtimeRoot, asset.path);
+    if (!absoluteAssetPath.startsWith(runtimeRoot + path.sep)) {
+      throw new Error("Unsafe ONNX Runtime asset path: " + asset.path);
+    }
+    const bytes = await readFile(absoluteAssetPath);
     if (bytes.length !== asset.size) throw new Error("ONNX Runtime asset size mismatch: " + asset.path);
     const digest = createHash("sha256").update(bytes).digest("hex");
     if (digest !== asset.sha256) throw new Error("ONNX Runtime asset SHA-256 mismatch: " + asset.path);
