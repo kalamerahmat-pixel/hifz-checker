@@ -4,6 +4,7 @@
 export const LOCAL_QURAN_ASR_MODEL = Object.freeze({
   id: "onnx-community/whisper-base-ar-quran-ONNX",
   folder: "whisper-base-ar-quran-onnx",
+  wasmFolder: "vendor/onnxruntime",
   approximateTotalDownloadMb: 110,
   license: "apache-2.0",
   dtype: Object.freeze({
