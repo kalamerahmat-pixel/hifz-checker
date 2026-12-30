@@ -8,7 +8,7 @@ function fakeFetch({ missing = new Set(), badSize = new Set(), noRuntime = false
   const runtimeFiles = [{ path: "ort-wasm-simd-threaded.wasm", size: 200, sha256: "b".repeat(64) }];
   return async (input, options = {}) => {
     const url = new URL(input);
-    if (url.pathname.endsWith("/download-manifest.json")) return { ok: true, json: async () => ({ modelId: LOCAL_QURAN_ASR_MODEL.id, revision: "abc123", files: modelFiles }) };
+    if (url.pathname.endsWith("/download-manifest.json")) return { ok: true, json: async () => ({ modelId: LOCAL_QURAN_ASR_MODEL.id, revision: "a".repeat(40), files: modelFiles }) };
     if (url.pathname.endsWith("/runtime-assets.json")) return noRuntime ? { ok: false, status: 404 } : { ok: true, json: async () => ({ package: "onnxruntime-web", files: runtimeFiles }) };
     const path = decodeURIComponent(url.pathname.split("/").slice(-1)[0]);
     const fullPath = url.pathname.includes("/onnx/") ? `onnx/${path}` : path;
@@ -21,7 +21,7 @@ function fakeFetch({ missing = new Set(), badSize = new Set(), noRuntime = false
 test("accepts a complete model and runtime asset installation", async () => {
   const result = await checkLocalAsrInstallation({ fetchImpl: fakeFetch() });
   assert.equal(result.ready, true);
-  assert.equal(result.modelRevision, "abc123");
+  assert.equal(result.modelRevision, "a".repeat(40));
   assert.equal(result.problems.length, 0);
 });
 
