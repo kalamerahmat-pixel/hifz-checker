@@ -473,6 +473,7 @@ import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
 import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
 import { validateQuranPayload } from "./src/core/quran-integrity.js";
+import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -903,13 +904,58 @@ $('test').onclick=async()=>{
 
 $('hide').onchange=()=>$('page').classList.toggle('hide',$('hide').checked);
 
-const get=u=>fetch('https://api.alquran.cloud/v1/'+u).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>j.data);
+const get=u=>fetch('https://api.alquran.cloud/v1/'+u).then(r=>{if(!r.ok)throw new Error('Network request failed');return r.json()}).then(j=>j.data);
+
+const QURAN_DB='hifz-checker-quran',QURAN_STORE='payloads';
+function openQuranDB(){
+  return new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return}
+    const request=indexedDB.open(QURAN_DB,1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(QURAN_STORE))request.result.createObjectStore(QURAN_STORE,{keyPath:'key'})};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error('Database open failed'));
+  });
+}
+async function quranCacheRead(key){
+  const db=await openQuranDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(QURAN_STORE,'readonly'),request=tx.objectStore(QURAN_STORE).get(key);
+    request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+    tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();
+  });
+}
+async function quranCacheWrite(record){
+  const db=await openQuranDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(QURAN_STORE,'readwrite');
+    tx.objectStore(QURAN_STORE).put(record);
+    tx.oncomplete=()=>{db.close();resolve(true)};
+    tx.onerror=()=>{db.close();reject(tx.error||new Error('Cache write failed'))};
+    tx.onabort=()=>{db.close();reject(tx.error||new Error('Cache write aborted'))};
+  });
+}
+async function getQuranPayload(kind,number){
+  const key=kind+':'+number;
+  try{
+    const payload=await get(kind==='juz'?`juz/${number}/quran-simple`:`surah/${number}/quran-simple`);
+    validateQuranPayload(payload,{surahNumber:kind==='surah'?number:null});
+    try{await quranCacheWrite(createQuranCacheRecord(kind,number,payload))}catch(e){console.warn('Quran cache write failed',e)}
+    return {payload,offline:false};
+  }catch(networkError){
+    try{
+      const cached=await quranCacheRead(key);
+      if(!isValidQuranCacheRecord(cached,kind,number))throw new Error('No valid cached Quran data');
+      validateQuranPayload(cached.payload,{surahNumber:kind==='surah'?number:null});
+      return {payload:cached.payload,offline:true};
+    }catch(cacheError){throw new Error('No network or valid offline Quran cache',{cause:cacheError})}
+  }
+}
 
 async function load(){
   stop();player&&player.pause();$('start').disabled=true;say('Loading…');
   surahNo=+$('surah').value||1;
   try{
-    const j=+$('juz').value,d=await get(j?`juz/${j}/quran-simple`:`surah/${surahNo}/quran-simple`);
+    const j=+$('juz').value,{payload:d,offline}=await getQuranPayload(j?'juz':'surah',j||surahNo);
     validateQuranPayload(d,{surahNumber:j?null:surahNo});
     total=d.ayahs.length;
     const from=Math.min(Math.max(+$('from').value||1,1),d.ayahs.length);$('from').value=from;
@@ -937,7 +983,7 @@ async function load(){
       n.textContent='﴿'+a.numberInSurah.toLocaleString('ar-EG')+'﴾';
       $('page').append(n,' ');
     });
-    reset();$('start').disabled=false;say('Ready. Press “Start reciting”.');
+    reset();$('start').disabled=false;say(offline?'Offline mode: saved Quran text loaded. Speech recognition may still need internet.':'Ready. Quran text saved for offline reading. Press “Start reciting”.');
   }catch(e){
     say('Could not load the Quran. Check your internet and reload.','bad');
   }
@@ -952,10 +998,21 @@ $('juz').onchange=()=>{
   start=0;$('from').value=1;load();
 };
 
-get('surah').then(list=>{
-  list.forEach(s=>$('surah').add(new Option(`${s.number}. ${s.englishName} (${s.name})`,s.number)));
-  load();
-}).catch(()=>say('Could not load the Quran. Check your internet and reload.','bad'));
+async function initializeSurahList(){
+  try{
+    const list=await get('surah');
+    list.forEach(s=>$('surah').add(new Option(`${s.number}. ${s.englishName} (${s.name})`,s.number)));
+    try{await quranCacheWrite({key:'surah-list',kind:'metadata',number:0,schemaVersion:1,savedAt:Date.now(),payload:list})}catch(e){console.warn('Surah list cache failed',e)}
+  }catch(e){
+    try{
+      const cached=await quranCacheRead('surah-list');
+      if(!cached||cached.schemaVersion!==1||!Array.isArray(cached.payload))throw e;
+      cached.payload.forEach(s=>$('surah').add(new Option(`${s.number}. ${s.englishName} (${s.name})`,s.number)));
+    }catch(cacheError){say('Surah list unavailable offline. Open once with internet to prepare the offline Quran cache.','bad');return}
+  }
+  await load();
+}
+initializeSurahList();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
