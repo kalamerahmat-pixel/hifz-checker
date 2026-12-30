@@ -15,6 +15,7 @@ const APP_SHELL=[
   './src/core/asr-model-candidates.js',
   './src/core/audio-resampler.js',
   './src/adapters/local-whisper-adapter.js',
+  './src/adapters/transformers-runtime.js',
   './src/adapters/microphone-capture.js',
   './src/adapters/local-recitation-transcriber.js',
   './src/worklets/pcm-capture-processor.js'
