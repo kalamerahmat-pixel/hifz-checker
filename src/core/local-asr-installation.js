@@ -4,8 +4,9 @@ function safeRelativePath(value) {
   return typeof value === "string" &&
     value.length > 0 &&
     !value.startsWith("/") &&
-    !value.includes("\\\\") &&
-    !/[?#\\\\u0000-\\\\u001f]/.test(value) &&
+    !value.includes("\\") &&
+    !/[?#]/.test(value) &&
+    !Array.from(value).some(character => character.charCodeAt(0) < 32) &&
     value.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
