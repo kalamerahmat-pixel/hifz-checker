@@ -16,6 +16,7 @@ const APP_SHELL=[
   './src/core/audio-resampler.js',
   './src/adapters/local-whisper-adapter.js',
   './src/adapters/microphone-capture.js',
+  './src/adapters/local-recitation-transcriber.js',
   './src/worklets/pcm-capture-processor.js'
 ];
 
