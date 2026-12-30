@@ -44,6 +44,9 @@ export function validateQuranPayload(data, { surahNumber = null } = {}) {
     if (!Number.isInteger(ayahInSurah) || ayahInSurah < 1) {
       throw new Error(`Invalid ayah number in surah at index ${index}`);
     }
+    if (Number.isInteger(surah) && surah >= 1 && surah <= 114 && Number.isInteger(ayahInSurah) && ayahInSurah > QURAN_SURAH_AYAH_COUNTS[surah - 1]) {
+      throw new Error(`Ayah number exceeds surah ${surah} limit at index ${index}`);
+    }
     if (!Number.isInteger(global) || global < 1) {
       throw new Error(`Invalid global ayah number at index ${index}`);
     }
