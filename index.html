@@ -486,7 +486,7 @@ import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
 import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
 import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
-import { detectPossibleAyahSubstitution } from "./src/core/ayah-substitution-detector.js";
+import { createAyahPhraseIndex, searchAyahPhraseIndex } from "./src/core/ayah-phrase-index.js";
 import { validateQuranPayload } from "./src/core/quran-integrity.js";
 import { parseTanzilSimpleText } from "./src/core/tanzil-simple-reference.js";
 import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
@@ -798,27 +798,26 @@ function listen(){
           `substitutions:${alignment.substitutions}`
         ].join(';');
 
-        // Search only the Quran passage currently loaded in the reader.
-        // This is a review hint and does not move the cursor or create a mistake.
-        const ayahGroups=new Map();
-        for(const word of words){
-          const key=`${word.su}:${word.ay}`;
-          if(!ayahGroups.has(key)) ayahGroups.set(key,{surah:word.su,ayah:word.ay,tokens:[]});
-          ayahGroups.get(key).tokens.push(word.n);
-        }
+        // Search the full bundled Quran reference, not only the open surah.
+        // The index is built once and reused; the warning never changes progress.
         const current={surah:words[p].su,ayah:words[p].ay};
-        const crossAyah=detectPossibleAyahSubstitution(current,[...ayahGroups.values()],tk,{minimumRun:3});
-        const hint=$('ayahSubstitutionHint');
-        if(crossAyah.detected){
-          const labels=crossAyah.candidates.slice(0,3).map(hit=>`${hit.surah}:${hit.ayah}`).join(', ');
-          hint.hidden=false;
-          hint.textContent=crossAyah.ambiguous
-            ? `Possible phrase match in multiple loaded ayahs: ${labels}. Please review; this is not a confirmed error.`
-            : `Possible phrase from another loaded ayah (${labels}). Please review; recognition may be wrong.`;
-        }else{
-          hint.hidden=true;
-          hint.textContent='';
-        }
+        getFullQuranPhraseIndex().then(index=>{
+          if(!on||!words[p]||words[p].su!==current.surah||words[p].ay!==current.ayah)return;
+          const crossAyah=searchAyahPhraseIndex(current,index,tk);
+          const hint=$('ayahSubstitutionHint');
+          if(crossAyah.detected){
+            const labels=crossAyah.candidates.slice(0,3).map(hit=>`${hit.surah}:${hit.ayah}`).join(', ');
+            hint.hidden=false;
+            hint.textContent=crossAyah.ambiguous
+              ? `Possible phrase match in multiple Quran ayahs: ${labels}. Please review; this is not a confirmed error.`
+              : `Possible phrase from another Quran ayah (${labels}). Please review; recognition may be wrong.`;
+          }else{
+            hint.hidden=true;
+            hint.textContent='';
+          }
+        }).catch(error=>{
+          console.warn('Full-Quran phrase index unavailable',error);
+        });
       }
       let i=used[r]||0;
       for(;i<tk.length&&on&&!talking;i++){
@@ -983,6 +982,21 @@ async function getBundledQuranReference(){
   }
   return bundledQuranReferencePromise;
 }
+let fullQuranPhraseIndexPromise=null;
+async function getFullQuranPhraseIndex(){
+  if(!fullQuranPhraseIndexPromise){
+    fullQuranPhraseIndexPromise=getBundledQuranReference().then(reference=>{
+      const ayahs=reference.ayahs.map(item=>({
+        surah:item.surah.number,
+        ayah:item.numberInSurah,
+        tokens:item.text.split(/\\s+/).filter(Boolean)
+      }));
+      return createAyahPhraseIndex(ayahs,{minimumRun:3});
+    }).catch(error=>{fullQuranPhraseIndexPromise=null;throw error});
+  }
+  return fullQuranPhraseIndexPromise;
+}
+
 async function getQuranPayload(kind,number){
   const key=kind+':'+number;
   if(kind==='surah'){
