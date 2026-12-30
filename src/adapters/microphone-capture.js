@@ -26,7 +26,7 @@ export function createMicrophoneCapture({
         const channel = event.inputBuffer.getChannelData(0);
         chunks.push(new Float32Array(channel));
         const limit = Math.ceil(maxSeconds * sampleRate);
-        if (chunks.reduce((sum, chunk) => sum + chunk.length, 0) >= limit) stop();
+        if (chunks.reduce((sum, chunk) => sum + chunk.length, 0) >= limit) active = false;
       };
       source.connect(processor);
       processor.connect(context.destination);
