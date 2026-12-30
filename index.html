@@ -428,6 +428,7 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
   <div id="alert" role="alert">Loading Quran…</div>
   <div id="page" class="hide" aria-live="polite"></div>
   <p id="heard" lang="ar" aria-label="Live heard text"></p>
+  <p id="ayahSubstitutionHint" role="status" aria-live="polite" hidden style="padding:10px 12px;border:1px solid var(--gold-border);border-radius:10px;background:var(--gold-soft);color:var(--ink)"></p>
   <p id="stats"></p>
 
   <section class="card">
@@ -485,6 +486,7 @@ import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
 import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
 import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
+import { detectPossibleAyahSubstitution } from "./src/core/ayah-substitution-detector.js";
 import { validateQuranPayload } from "./src/core/quran-integrity.js";
 import { parseTanzilSimpleText } from "./src/core/tanzil-simple-reference.js";
 import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
@@ -795,6 +797,28 @@ function listen(){
           `unexpected:${alignment.unexpected}`,
           `substitutions:${alignment.substitutions}`
         ].join(';');
+
+        // Search only the Quran passage currently loaded in the reader.
+        // This is a review hint and does not move the cursor or create a mistake.
+        const ayahGroups=new Map();
+        for(const word of words){
+          const key=`${word.su}:${word.ay}`;
+          if(!ayahGroups.has(key)) ayahGroups.set(key,{surah:word.su,ayah:word.ay,tokens:[]});
+          ayahGroups.get(key).tokens.push(word.n);
+        }
+        const current={surah:words[p].su,ayah:words[p].ay};
+        const crossAyah=detectPossibleAyahSubstitution(current,[...ayahGroups.values()],tk,{minimumRun:3});
+        const hint=$('ayahSubstitutionHint');
+        if(crossAyah.detected){
+          const labels=crossAyah.candidates.slice(0,3).map(hit=>`${hit.surah}:${hit.ayah}`).join(', ');
+          hint.hidden=false;
+          hint.textContent=crossAyah.ambiguous
+            ? `Possible phrase match in multiple loaded ayahs: ${labels}. Please review; this is not a confirmed error.`
+            : `Possible phrase from another loaded ayah (${labels}). Please review; recognition may be wrong.`;
+        }else{
+          hint.hidden=true;
+          hint.textContent='';
+        }
       }
       let i=used[r]||0;
       for(;i<tk.length&&on&&!talking;i++){
