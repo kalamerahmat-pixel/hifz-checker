@@ -1,7 +1,12 @@
 import { LOCAL_QURAN_ASR_MODEL } from "./local-asr-model-manifest.js";
 
 function safeRelativePath(value) {
-  return typeof value === "string" && value.length > 0 && !value.startsWith("/") && !value.split("/").includes("..");
+  return typeof value === "string" &&
+    value.length > 0 &&
+    !value.startsWith("/") &&
+    !value.includes("\\\\") &&
+    !/[?#\\\\u0000-\\\\u001f]/.test(value) &&
+    value.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
 async function requestHead(fetchImpl, url) {
@@ -97,7 +102,7 @@ export async function checkLocalAsrInstallation({
         reportProgress("runtime", String(asset.path || "invalid asset"));
         continue;
       }
-      const result = await requestHead(fetchImpl, new URL(encodeURIComponent(asset.path), wasmRoot));
+      const result = await requestHead(fetchImpl, new URL(asset.path.split("/").map(encodeURIComponent).join("/"), wasmRoot));
       const ok = result.ok && (result.size === null || result.size === asset.size);
       runtimeFiles.push({ path: asset.path, ok, expectedSize: asset.size, actualSize: result.size, status: result.status });
       if (!ok) problems.push({ kind: "runtime-file", path: asset.path, message: result.ok ? "File size does not match runtime inventory" : `File unavailable (HTTP ${result.status})` });
