@@ -15,11 +15,11 @@ test("reports exact transcript as zero WER", () => {
 
 test("separates substitution, deletion and insertion", () => {
   const result = evaluateAsrTranscript("الحمد لله رب العالمين", "الحمد لله العالمين زيادة");
-  assert.equal(result.substitutions, 1);
+  assert.equal(result.substitutions, 0);
   assert.equal(result.deletions, 1);
   assert.equal(result.insertions, 1);
-  assert.equal(result.errors, 3);
-  assert.equal(result.wer, 0.75);
+  assert.equal(result.errors, 2);
+  assert.equal(result.wer, 0.5);
 });
 
 test("handles empty reference safely", () => {
