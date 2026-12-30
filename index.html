@@ -468,6 +468,7 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
 <script type="module">
 import { normalizeArabicToken, matchesArabicToken } from "./src/core/arabic-normalization.js";
 import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
+import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -685,11 +686,12 @@ function judge(limit){
     let e=done;
     while(e<words.length&&words[e].ay===words[done].ay&&words[e].su===words[done].su)e++;
     if(e>limit)break;
-    const part=words.slice(done,e),miss=part.filter(w=>!w.hit&&!letters[w.n]);
-    const run=part.some((w,i)=>i&&miss.includes(w)&&miss.includes(part[i-1]));
+    const part=words.slice(done,e);
+    const coverage=evaluateAyahCoverage(part.map(w=>({hit:w.hit,letters:letters[w.n]})));
+    const miss=coverage.missing;
     checked++;
-    if(miss.length&&(run||miss.length/part.length>0.3)){
-      const {su,ay}=part[0],gone=miss.length/part.length>0.8;
+    if(coverage.shouldFlag){
+      const {su,ay}=part[0],gone=coverage.isLikelySkipped;
       mistakes++;
       miss.forEach(w=>w.el.classList.add('bad'));
       addReport({su,ay,el:{textContent:miss.map(w=>w.el.textContent).join(' ')}},gone?'Skipped':'Mistake');
