@@ -8,7 +8,7 @@ function fakeFetch({ missing = new Set(), badSize = new Set(), noRuntime = false
   const runtimeFiles = [{ path: "ort-wasm-simd-threaded.wasm", size: 200, sha256: "b".repeat(64) }];
   return async (input, options = {}) => {
     const url = new URL(input);
-    if (url.pathname.endsWith("/download-manifest.json")) return { ok: true, json: async () => ({ revision: "abc123", files: modelFiles }) };
+    if (url.pathname.endsWith("/download-manifest.json")) return { ok: true, json: async () => ({ modelId: LOCAL_QURAN_ASR_MODEL.id, revision: "abc123", files: modelFiles }) };
     if (url.pathname.endsWith("/runtime-assets.json")) return noRuntime ? { ok: false, status: 404 } : { ok: true, json: async () => ({ package: "onnxruntime-web", files: runtimeFiles }) };
     const path = decodeURIComponent(url.pathname.split("/").slice(-1)[0]);
     const fullPath = url.pathname.includes("/onnx/") ? `onnx/${path}` : path;
@@ -36,4 +36,14 @@ test("rejects size mismatches and missing runtime inventory", async () => {
   assert.equal(result.ready, false);
   assert.ok(result.problems.some(problem => problem.path === "tokenizer.json"));
   assert.ok(result.problems.some(problem => problem.kind === "runtime-manifest"));
+});
+
+test("reports progress and finishes at 100 percent", async () => {
+  const updates = [];
+  await checkLocalAsrInstallation({ fetchImpl: fakeFetch(), onProgress: step => updates.push(step) });
+  assert.ok(updates.length > 1);
+  assert.equal(updates.at(-1).phase, "complete");
+  assert.equal(updates.at(-1).percent, 100);
+  assert.ok(updates.some(step => step.phase === "model"));
+  assert.ok(updates.some(step => step.phase === "runtime"));
 });
