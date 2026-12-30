@@ -62,7 +62,7 @@ export function createLocalWhisperAdapter({
       const result = await pipeline(audio, { sampling_rate: 16000, ...options });
       const text = typeof result === "string" ? result : result?.text;
       if (typeof text !== "string") throw new Error("ASR runtime returned no transcript");
-      const tokens = text.trim().split(/\\s+/).filter(Boolean);
+      const tokens = text.trim().split(/\s+/).filter(Boolean);
       return validateOfflineAsrResult({ text, tokens, isFinal: true });
     },
     dispose() {
