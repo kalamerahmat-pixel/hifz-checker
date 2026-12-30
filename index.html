@@ -486,6 +486,7 @@ import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
 import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
 import { validateQuranPayload } from "./src/core/quran-integrity.js";
+import { parseTanzilSimpleText } from "./src/core/tanzil-simple-reference.js";
 import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
 import { checkLocalAsrInstallation } from "./src/core/local-asr-installation.js";
 
@@ -948,8 +949,29 @@ async function quranCacheWrite(record){
     tx.onabort=()=>{db.close();reject(tx.error||new Error('Cache write aborted'))};
   });
 }
+let bundledQuranReferencePromise=null;
+async function getBundledQuranReference(){
+  if(!bundledQuranReferencePromise){
+    bundledQuranReferencePromise=fetch('./data/quran-simple.txt')
+      .then(response=>{if(!response.ok)throw new Error('Bundled Quran reference unavailable');return response.text()})
+      .then(parseTanzilSimpleText)
+      .catch(error=>{bundledQuranReferencePromise=null;throw error});
+  }
+  return bundledQuranReferencePromise;
+}
 async function getQuranPayload(kind,number){
   const key=kind+':'+number;
+  if(kind==='surah'){
+    try{
+      const reference=await getBundledQuranReference();
+      const ayahs=reference.ayahs.filter(ayah=>ayah.surah.number===number);
+      const payload={ayahs};
+      validateQuranPayload(payload,{surahNumber:number});
+      return {payload,offline:false,bundled:true};
+    }catch(referenceError){
+      console.warn('Bundled Tanzil reference unavailable; trying network/cache fallback',referenceError);
+    }
+  }
   try{
     const payload=await get(kind==='juz'?`juz/${number}/quran-simple`:`surah/${number}/quran-simple`);
     validateQuranPayload(payload,{surahNumber:kind==='surah'?number:null});
@@ -969,7 +991,7 @@ async function load(){
   stop();player&&player.pause();$('start').disabled=true;say('Loading…');
   surahNo=+$('surah').value||1;
   try{
-    const j=+$('juz').value,{payload:d,offline}=await getQuranPayload(j?'juz':'surah',j||surahNo);
+    const j=+$('juz').value,{payload:d,offline,bundled}=await getQuranPayload(j?'juz':'surah',j||surahNo);
     validateQuranPayload(d,{surahNumber:j?null:surahNo});
     total=d.ayahs.length;
     const from=Math.min(Math.max(+$('from').value||1,1),d.ayahs.length);$('from').value=from;
@@ -997,7 +1019,7 @@ async function load(){
       n.textContent='﴿'+a.numberInSurah.toLocaleString('ar-EG')+'﴾';
       $('page').append(n,' ');
     });
-    reset();$('start').disabled=false;say(offline?'Offline mode: saved Quran text loaded. Speech recognition may still need internet.':'Ready. Quran text saved for offline reading. Press “Start reciting”.');
+    reset();$('start').disabled=false;say(bundled?'Tanzil Quran Simple reference loaded locally.':offline?'Offline mode: saved Quran text loaded. Speech recognition may still need internet.':'Ready. Quran text loaded. Press “Start reciting”.');
   }catch(e){
     say('Could not load the Quran. Check your internet and reload.','bad');
   }
