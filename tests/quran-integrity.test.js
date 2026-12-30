@@ -40,3 +40,8 @@ test("still accepts juz payloads that begin mid-surah", () => {
   const data = { ayahs: [ayah(2, 20, 20), ayah(2, 21, 21)] };
   assert.equal(validateQuranPayload(data).length, 2);
 });
+
+test("rejects a global ayah number that does not match the surah position", () => {
+  const data = { ayahs: [ayah(2, 1, 8), ayah(2, 2, 9)] };
+  assert.throws(() => validateQuranPayload(data), /Global ayah number mismatch/);
+});
