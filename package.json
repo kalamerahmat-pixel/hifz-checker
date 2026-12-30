@@ -4,7 +4,8 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "prepare:wasm": "node scripts/copy-onnx-wasm.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "4.4.0"
