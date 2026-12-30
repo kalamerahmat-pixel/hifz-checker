@@ -2,7 +2,7 @@ import { validateOfflineAsrResult } from "../core/offline-asr-contract.js";
 import { createTransformersPipelineFactory } from "./transformers-runtime.js";
 import { LOCAL_QURAN_ASR_MODEL } from "../core/local-asr-model-manifest.js";
 
-export const LOCAL_ASR_MODEL_PATH = "./models/whisper-base-ar-quran-onnx/";
+export const LOCAL_ASR_MODEL_PATH = LOCAL_QURAN_ASR_MODEL.folder;
 export const LOCAL_ASR_MODEL_ID = LOCAL_QURAN_ASR_MODEL.id;
 
 export function inspectLocalAsrRuntime(env = globalThis) {
@@ -27,8 +27,8 @@ export function createLocalWhisperAdapter({
   if (pipelineFactory !== null && typeof pipelineFactory !== "function") {
     throw new TypeError("pipelineFactory must be a function when supplied");
   }
-  if (typeof modelPath !== "string" || !modelPath.startsWith("./")) {
-    throw new TypeError("Offline model path must be a same-origin relative path");
+  if (typeof modelPath !== "string" || !/^([a-z0-9-]+)$/i.test(modelPath)) {
+    throw new TypeError("Offline model path must be a safe local model folder name");
   }
   if (!["wasm", "webgpu"].includes(device)) throw new TypeError("Unsupported local inference device");
 
