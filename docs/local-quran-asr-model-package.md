@@ -39,6 +39,19 @@ The Transformers.js runtime is configured with `env.localModelPath` pointing at 
 - Model output is transcription only, not Tajweed judgement or an authoritative Hifz error decision.
 - Confirm the exact Transformers.js local directory resolution and run a real offline browser smoke test before declaring the model installed.
 
+## One-command local installation
+
+For a complete setup, install dependencies and run:
+
+```sh
+npm install
+npm run install:quran-asr
+```
+
+The installer runs the model downloader first, then copies the installed ONNX Runtime WASM binaries, and finally performs a local post-install verification. It checks every required model file against the recorded upstream digest and size, then checks each copied WASM file against its SHA-256 inventory. It stops immediately if either preparation step or a verification check fails.
+
+This is a Node.js development/package-preparation workflow. It does not download model files from the browser, and it does not mean that browser inference has been validated. The resulting `models/` and `vendor/` assets must be included in the deployed package before the browser-side installation checker can report them as present.
+
 ## Download and verify the upstream model
 
 After `npm install`, run:
