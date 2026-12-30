@@ -5,15 +5,11 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
+import { LOCAL_QURAN_ASR_MODEL } from "../src/core/local-asr-model-manifest.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const manifestPath = path.join(root, "src/core/local-asr-model-manifest.js");
-const manifestSource = await readFile(manifestPath, "utf8");
-const match = manifestSource.match(/id: "([^"]+)"/);
-const folderMatch = manifestSource.match(/folder: "([^"]+)"/);
-if (!match || !folderMatch) throw new Error("Could not read model ID/folder from manifest");
-const modelId = match[1];
-const folder = folderMatch[1];
+const modelId = LOCAL_QURAN_ASR_MODEL.id;
+const folder = LOCAL_QURAN_ASR_MODEL.folder;
 const targetRoot = path.resolve(root, "models", folder);
 if (!targetRoot.startsWith(path.resolve(root, "models") + path.sep)) throw new Error("Unsafe model destination");
 
@@ -44,14 +40,7 @@ while (treeUrl) {
   treeUrl = next?.match(/^<([^>]+)>/)?.[1] || null;
 }
 
-const required = [
-  "config.json", "generation_config.json", "preprocessor_config.json",
-  "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json",
-  "added_tokens.json", "vocab.json", "merges.txt", "normalizer.json",
-  "quantize_config.json",
-  "onnx/encoder_model_quantized.onnx",
-  "onnx/decoder_model_merged_quantized.onnx"
-];
+const required = [...LOCAL_QURAN_ASR_MODEL.requiredFiles];
 const byPath = new Map(tree.filter(item => item.type === "file").map(item => [item.path, item]));
 const missing = required.filter(file => !byPath.has(file));
 if (missing.length) throw new Error(`Model revision ${revision} is missing required files: ${missing.join(", ")}`);
