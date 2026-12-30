@@ -21,7 +21,9 @@ const api = `https://huggingface.co/api/models/${modelId}`;
 const metadataResponse = await fetch(api);
 if (!metadataResponse.ok) throw new Error(`Hugging Face model metadata failed: HTTP ${metadataResponse.status}`);
 const metadata = await metadataResponse.json();
-if (!metadata.sha || typeof metadata.sha !== "string") throw new Error("Model API did not provide a commit SHA");
+if (typeof metadata.sha !== "string" || !/^[a-f0-9]{40}$/i.test(metadata.sha)) {
+  throw new Error("Model API did not provide a valid immutable 40-character commit SHA");
+}
 const revision = metadata.sha;
 
 // The Hub tree API may paginate large repositories. Follow its Link header
