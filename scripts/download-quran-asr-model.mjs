@@ -24,10 +24,23 @@ const metadata = await metadataResponse.json();
 if (!metadata.sha || typeof metadata.sha !== "string") throw new Error("Model API did not provide a commit SHA");
 const revision = metadata.sha;
 
-const treeResponse = await fetch(`${api}/tree/${revision}?recursive=true&expand=true`);
-if (!treeResponse.ok) throw new Error(`Hugging Face model file listing failed: HTTP ${treeResponse.status}`);
-const tree = await treeResponse.json();
-if (!Array.isArray(tree)) throw new Error("Unexpected Hugging Face model tree response");
+// The Hub tree API may paginate large repositories. Follow its Link header
+// rather than silently treating the first page as the complete model inventory.
+const tree = [];
+let treeUrl = `${api}/tree/${revision}?recursive=true&expand=true&limit=1000`;
+let treePages = 0;
+while (treeUrl) {
+  treePages += 1;
+  if (treePages > 100) throw new Error("Hugging Face model tree exceeded the 100-page safety limit");
+  const treeResponse = await fetch(treeUrl);
+  if (!treeResponse.ok) throw new Error(`Hugging Face model file listing failed: HTTP ${treeResponse.status}`);
+  const page = await treeResponse.json();
+  if (!Array.isArray(page)) throw new Error("Unexpected Hugging Face model tree response");
+  tree.push(...page);
+  const link = treeResponse.headers.get("link") || "";
+  const next = link.split(",").map(part => part.trim()).find(part => /rel="next"/.test(part));
+  treeUrl = next?.match(/^<([^>]+)>/)?.[1] || null;
+}
 
 const required = [
   "config.json", "generation_config.json", "preprocessor_config.json",
@@ -61,7 +74,8 @@ for (const file of required) {
   const temporary = destination + ".part";
   await rm(temporary, { force: true });
 
-  const url = `https://huggingface.co/${modelId}/resolve/${revision}/${file}`;
+  const encodedFile = file.split("/").map(encodeURIComponent).join("/");
+  const url = `https://huggingface.co/${modelId}/resolve/${revision}/${encodedFile}`;
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) throw new Error(`Download failed for ${file}: HTTP ${response.status}`);
   const digest = createHash(algorithm === "sha256" ? "sha256" : "sha1");
