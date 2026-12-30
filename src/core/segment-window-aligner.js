@@ -23,7 +23,7 @@ export function alignSegmentWindow(expectedTokens, recognizedTokens, startIndex 
     const score = candidate.cost;
     if (!best || score < best.cost ||
       (score === best.cost && candidate.matched > best.matched) ||
-      (score === best.cost && candidate.matched === best.matched && length < best.endIndex - start)) {
+      (score === best.cost && candidate.matched === best.matched && length > best.endIndex - start)) {
       best = { startIndex: start, endIndex: start + length, ...candidate };
     }
   }
