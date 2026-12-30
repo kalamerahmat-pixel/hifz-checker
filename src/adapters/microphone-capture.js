@@ -27,7 +27,6 @@ export function createMicrophoneCapture({
     if (stream) throw new Error("Microphone capture is already active");
     if (!navigatorRef?.mediaDevices?.getUserMedia) throw new Error("Microphone capture is unavailable in this browser");
     if (!AudioContextClass) throw new Error("Web Audio API is unavailable");
-    if (!AudioContextClass.prototype?.audioWorklet) throw new Error("AudioWorklet is unavailable in this browser");
     if (!Number.isFinite(maxSeconds) || maxSeconds <= 0 || maxSeconds > 30) throw new RangeError("maxSeconds must be between 0 and 30");
 
     stream = await navigatorRef.mediaDevices.getUserMedia({
@@ -35,6 +34,7 @@ export function createMicrophoneCapture({
     });
     try {
       context = new AudioContextClass();
+      if (!context.audioWorklet?.addModule) throw new Error("AudioWorklet is unavailable in this browser");
       await context.audioWorklet.addModule(workletPath);
       await context.resume();
       sampleRate = context.sampleRate;
