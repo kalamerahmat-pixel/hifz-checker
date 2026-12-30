@@ -7,20 +7,24 @@ test("exposes a same-origin AudioWorklet processor path", () => {
 });
 
 test("requires microphone permission support and AudioWorklet", async () => {
-  const noMic = createMicrophoneCapture({ navigatorRef: {}, AudioContextClass: class { static prototype = {}; } });
+  const noMic = createMicrophoneCapture({ navigatorRef: {}, AudioContextClass: class MockContext {} });
   await assert.rejects(() => noMic.start(), /Microphone capture is unavailable/);
+
+  class MockContext {}
+  MockContext.prototype.audioWorklet = {};
   const noWorklet = createMicrophoneCapture({
     navigatorRef: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } },
-    AudioContextClass: class { static prototype = {}; }
+    AudioContextClass: MockContext
   });
   await assert.rejects(() => noWorklet.start(), /AudioWorklet is unavailable/);
 });
 
 test("rejects invalid recording duration", async () => {
-  class Ctx { static prototype = { audioWorklet: {} }; }
+  class MockContext {}
+  MockContext.prototype.audioWorklet = {};
   const capture = createMicrophoneCapture({
     navigatorRef: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } },
-    AudioContextClass: Ctx,
+    AudioContextClass: MockContext,
     maxSeconds: 31
   });
   await assert.rejects(() => capture.start(), /maxSeconds/);
