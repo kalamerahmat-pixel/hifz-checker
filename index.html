@@ -471,7 +471,7 @@ import { normalizeArabicToken, matchesArabicToken } from "./src/core/arabic-norm
 import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
 import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
-import { alignFinalizedTokens } from "./src/core/sequence-aligner.js";
+import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -770,8 +770,8 @@ function listen(){
       // diagnostics only. Existing conservative word-by-word judgement remains
       // authoritative until alignment is validated against real recitation data.
       if(tk.length&&p<words.length){
-        const expectedWindow=words.slice(p,p+tk.length).map(w=>w.n);
-        const alignment=alignFinalizedTokens(expectedWindow,tk);
+        const expectedTokens=words.map(w=>w.n);
+        const alignment=alignSegmentWindow(expectedTokens,tk,p,3);
         $('heard').dataset.alignment=[
           `matched:${alignment.matched}`,
           `missing:${alignment.missing}`,
