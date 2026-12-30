@@ -43,9 +43,20 @@ export async function checkLocalAsrInstallation({
   const listed = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && modelManifest?.files && typeof modelManifest.files === "object" ? modelManifest.files : {};
   const required = LOCAL_QURAN_ASR_MODEL.requiredFiles;
   const modelFiles = [];
-  const totalChecks = required.length;
   let completedChecks = 0;
-  const reportProgress = (phase, currentPath = "") => onProgress({ phase, currentPath, completed: completedChecks, total: totalChecks + 1, percent: Math.round(completedChecks / (totalChecks + 1) * 100) });
+  // The runtime inventory is discovered after model checks. Keep the denominator
+  // dynamic so progress never exceeds 100% or stalls at an artificial 99%.
+  let runtimeCheckCount = 1; // reserve one check for runtime-assets.json
+  const reportProgress = (phase, currentPath = "") => {
+    const total = required.length + runtimeCheckCount;
+    onProgress({
+      phase,
+      currentPath,
+      completed: Math.min(completedChecks, total),
+      total,
+      percent: Math.min(99, Math.round(Math.min(completedChecks, total) / total * 100))
+    });
+  };
   reportProgress("model", "download-manifest.json");
   for (const relativePath of required) {
     const metadata = listed[relativePath];
@@ -76,10 +87,14 @@ export async function checkLocalAsrInstallation({
     if (runtimeManifest?.package !== "onnxruntime-web" || !Array.isArray(runtimeManifest.files) || runtimeManifest.files.length === 0) {
       throw new Error("Invalid or empty ONNX Runtime asset inventory");
     }
+    runtimeCheckCount = runtimeManifest.files.length;
+    reportProgress("runtime", "runtime-assets.json");
     for (const asset of runtimeManifest.files) {
       if (!safeRelativePath(asset.path) || !Number.isSafeInteger(asset.size) || asset.size <= 0 || !/^[a-f0-9]{64}$/i.test(asset.sha256 || "")) {
         problems.push({ kind: "runtime-file", path: String(asset.path), message: "Invalid runtime asset metadata" });
         runtimeFiles.push({ path: asset.path, ok: false });
+        completedChecks += 1;
+        reportProgress("runtime", String(asset.path || "invalid asset"));
         continue;
       }
       const result = await requestHead(fetchImpl, new URL(encodeURIComponent(asset.path), wasmRoot));
@@ -92,13 +107,15 @@ export async function checkLocalAsrInstallation({
   } catch (error) {
     problems.push({ kind: "runtime-manifest", path: runtimeManifestUrl.pathname, message: error?.message || "Unable to read runtime asset inventory" });
     completedChecks += 1;
+    runtimeCheckCount = 1;
     reportProgress("runtime", "runtime-assets.json");
   }
 
   const manifestReady = modelManifest?.modelId === LOCAL_QURAN_ASR_MODEL.id && typeof modelManifest?.revision === "string" && modelManifest.revision.length > 0;
   const modelReady = manifestReady && modelFiles.length === required.length && modelFiles.every(file => file.ok);
   const runtimeReady = runtimeFiles.length > 0 && runtimeFiles.every(file => file.ok);
-  onProgress({ phase: "complete", currentPath: "", completed: completedChecks, total: totalChecks + 1, percent: 100 });
+  const finalTotal = required.length + runtimeCheckCount;
+  onProgress({ phase: "complete", currentPath: "", completed: finalTotal, total: finalTotal, percent: 100 });
   return {
     ready: modelReady && runtimeReady,
     modelReady,
