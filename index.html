@@ -472,6 +472,7 @@ import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
 import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
 import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
+import { validateQuranPayload } from "./src/core/quran-integrity.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -909,6 +910,7 @@ async function load(){
   surahNo=+$('surah').value||1;
   try{
     const j=+$('juz').value,d=await get(j?`juz/${j}/quran-simple`:`surah/${surahNo}/quran-simple`);
+    validateQuranPayload(d,{surahNumber:j?null:surahNo});
     total=d.ayahs.length;
     const from=Math.min(Math.max(+$('from').value||1,1),d.ayahs.length);$('from').value=from;
     words=[];$('page').textContent='';let prev=0;
