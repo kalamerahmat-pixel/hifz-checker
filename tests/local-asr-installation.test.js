@@ -90,3 +90,41 @@ test("rejects unsafe runtime asset paths before requesting them", async () => {
   assert.equal(unsafeRequested, false);
   assert.ok(result.problems.some(problem => problem.kind === "runtime-file"));
 });
+
+
+test("rejects unsupported model hash algorithms and mismatched digest lengths", async () => {
+  for (const metadata of [
+    { size: 100, hash: "a".repeat(64), algorithm: "md5" },
+    { size: 100, hash: "a".repeat(40), algorithm: "sha256" },
+    { size: 100, hash: "a".repeat(64), algorithm: "sha1" }
+  ]) {
+    const baseFetch = fakeFetch();
+    const fetchImpl = async (input, options = {}) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith("/download-manifest.json")) {
+        const files = Object.fromEntries(LOCAL_QURAN_ASR_MODEL.requiredFiles.map(path => [path, { size: 100, hash: "a".repeat(64), algorithm: "sha256" }]));
+        files["config.json"] = metadata;
+        return { ok: true, json: async () => ({ modelId: LOCAL_QURAN_ASR_MODEL.id, revision: "a".repeat(40), files }) };
+      }
+      return baseFetch(input, options);
+    };
+    const result = await checkLocalAsrInstallation({ fetchImpl });
+    assert.equal(result.modelReady, false);
+    assert.ok(result.problems.some(problem => problem.path === "config.json"));
+  }
+});
+
+test("rejects non-immutable model revision strings", async () => {
+  const baseFetch = fakeFetch();
+  const fetchImpl = async (input, options = {}) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/download-manifest.json")) {
+      const files = Object.fromEntries(LOCAL_QURAN_ASR_MODEL.requiredFiles.map(path => [path, { size: 100, hash: "a".repeat(64), algorithm: "sha256" }]));
+      return { ok: true, json: async () => ({ modelId: LOCAL_QURAN_ASR_MODEL.id, revision: "main", files }) };
+    }
+    return baseFetch(input, options);
+  };
+  const result = await checkLocalAsrInstallation({ fetchImpl });
+  assert.equal(result.modelReady, false);
+  assert.ok(result.problems.some(problem => problem.kind === "model-manifest"));
+});
