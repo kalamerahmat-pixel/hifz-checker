@@ -471,6 +471,7 @@ import { normalizeArabicToken, matchesArabicToken } from "./src/core/arabic-norm
 import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
 import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
+import { alignFinalizedTokens } from "./src/core/sequence-aligner.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -765,6 +766,19 @@ function listen(){
       if(!res.isFinal) continue;
 
       const tk=finalizedArabicTokens(res)||[];
+      // Compare the finalized phrase with the same-length expected window for
+      // diagnostics only. Existing conservative word-by-word judgement remains
+      // authoritative until alignment is validated against real recitation data.
+      if(tk.length&&p<words.length){
+        const expectedWindow=words.slice(p,p+tk.length).map(w=>w.n);
+        const alignment=alignFinalizedTokens(expectedWindow,tk);
+        $('heard').dataset.alignment=[
+          `matched:${alignment.matched}`,
+          `missing:${alignment.missing}`,
+          `unexpected:${alignment.unexpected}`,
+          `substitutions:${alignment.substitutions}`
+        ].join(';');
+      }
       let i=used[r]||0;
       for(;i<tk.length&&on&&!talking;i++){
         if(!(tw()?track:check)(tk[i],false)) break;
