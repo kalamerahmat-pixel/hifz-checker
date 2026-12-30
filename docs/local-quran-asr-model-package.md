@@ -1,0 +1,40 @@
+# Local Quran Whisper model package
+
+## Selected upstream export
+
+`onnx-community/whisper-base-ar-quran-ONNX` is an Apache-2.0 Transformers.js ONNX export. Its model card lists a quantized encoder (about 22.1 MB) and quantized merged decoder (about 75.7 MB), plus tokenizer/configuration assets. The app selects the q8 graph variants explicitly.
+
+Upstream: https://huggingface.co/onnx-community/whisper-base-ar-quran-ONNX
+
+## Expected directory
+
+Place the upstream repository files under:
+
+```
+models/
+  whisper-base-ar-quran-onnx/
+    config.json
+    generation_config.json
+    preprocessor_config.json
+    tokenizer.json
+    tokenizer_config.json
+    special_tokens_map.json
+    added_tokens.json
+    vocab.json
+    merges.txt
+    normalizer.json
+    onnx/
+      encoder_model_quantized.onnx
+      decoder_model_merged_quantized.onnx
+```
+
+The complete file list is encoded in `src/core/local-asr-model-manifest.js`. A missing file must be treated as an incomplete installation.
+
+## Important
+
+- The weights alone are about 97.8 MB; the full package is larger.
+- Do not commit the binary weights through the GitHub Contents API.
+- No SHA-256 checksums are supplied by this manifest. File-list validation is not tamper/integrity verification.
+- The app must not fall back to remote model downloads during inference.
+- Model output is transcription only, not Tajweed judgement or an authoritative Hifz error decision.
+- Confirm the exact Transformers.js local directory resolution and run a real offline browser smoke test before declaring the model installed.
