@@ -13,7 +13,9 @@ const APP_SHELL=[
   './src/core/asr-evaluation.js',
   './src/core/asr-dataset.js',
   './src/core/asr-model-candidates.js',
-  './src/adapters/local-whisper-adapter.js'
+  './src/core/audio-resampler.js',
+  './src/adapters/local-whisper-adapter.js',
+  './src/adapters/microphone-capture.js'
 ];
 
 self.addEventListener('install',event=>{
