@@ -386,9 +386,13 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
     <p class="muted">Local model installation status. This check does not start recording or download model files.</p>
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
       <button id="checkOfflineAsr" class="btn-teal" type="button">Check installation</button>
+      <button id="loadOfflineAsr" class="btn-soft" type="button" disabled>Load local model</button>
+      <button id="startOfflineAsr" class="btn-soft" type="button" disabled>Start local recording</button>
+      <button id="stopOfflineAsr" class="btn-gold" type="button" disabled>Stop & transcribe</button>
       <strong id="offlineAsrStatus" role="status" aria-live="polite">Not checked</strong>
     </div>
     <p id="offlineAsrDetail" class="muted" aria-live="polite">Model and ONNX runtime assets have not been checked yet.</p>
+    <p id="offlineAsrTranscript" lang="ar" dir="rtl" aria-live="polite" style="font-family:Amiri,serif;font-size:1.25rem"></p>
     <progress id="offlineAsrProgress" max="100" value="0" style="width:100%;height:12px;accent-color:var(--teal)"></progress>
     <p id="offlineAsrProgressText" class="muted" aria-live="polite">Waiting to start.</p>
     <ul id="offlineAsrProblems" style="padding-inline-start:22px"></ul>
@@ -491,6 +495,7 @@ import { validateQuranPayload } from "./src/core/quran-integrity.js";
 import { parseTanzilSimpleText } from "./src/core/tanzil-simple-reference.js";
 import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
 import { checkLocalAsrInstallation } from "./src/core/local-asr-installation.js";
+import { createLocalRecitationTranscriber } from "./src/adapters/local-recitation-transcriber.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -498,6 +503,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let words=[],p=0,mistakes=0,forgot=0,flagged=-1,on=false,rec,timer,used={},ctx,surahNo=1,total=0,start=0;
 let intro=false,pre=[],report=[],talking=false,voice=new Audio(),pend,player;
 let base=[0,0,0];
+let localTranscriber=null,localModelReady=false;
 
 // Conservative Arabic normalization shared with the tested 2.0 core.
 const norm=normalizeArabicToken;
@@ -1117,6 +1123,10 @@ $('checkOfflineAsr').addEventListener('click',async()=>{
       item.textContent=problem.path+': '+problem.message;
       list.append(item);
     });
+    $('loadOfflineAsr').disabled=!result.ready;
+    $('startOfflineAsr').disabled=true;
+    $('stopOfflineAsr').disabled=true;
+    localModelReady=false;
     if(result.ready){
       const item=document.createElement('li');
       item.textContent='Required files are reachable and their reported sizes match the local inventories. Cryptographic re-verification is not performed by this browser check.';
@@ -1129,6 +1139,55 @@ $('checkOfflineAsr').addEventListener('click',async()=>{
     detail.textContent=error?.message||'Unable to inspect local installation.';
   }finally{
     button.disabled=false;
+  }
+});
+
+$('loadOfflineAsr').addEventListener('click',async()=>{
+  const button=$('loadOfflineAsr');
+  button.disabled=true;
+  $('offlineAsrStatus').textContent='Loading local model…';
+  $('offlineAsrTranscript').textContent='';
+  try{
+    if(!localTranscriber)localTranscriber=createLocalRecitationTranscriber({device:'wasm'});
+    await localTranscriber.loadModel();
+    localModelReady=true;
+    $('offlineAsrStatus').textContent='Local model ready';
+    $('offlineAsrDetail').textContent='Offline inference model loaded. Recognition is transcript-only and has not been validated as a Tajweed judge.';
+    $('startOfflineAsr').disabled=false;
+  }catch(error){
+    localModelReady=false;
+    $('offlineAsrStatus').textContent='Model load failed';
+    $('offlineAsrDetail').textContent=error?.message||'Unable to load local model.';
+    button.disabled=false;
+  }
+});
+$('startOfflineAsr').addEventListener('click',async()=>{
+  if(!localModelReady||!localTranscriber)return;
+  try{
+    await localTranscriber.startRecording();
+    $('startOfflineAsr').disabled=true;
+    $('stopOfflineAsr').disabled=false;
+    $('offlineAsrStatus').textContent='Recording locally…';
+    $('offlineAsrDetail').textContent='Microphone active. Stop to transcribe this clip (maximum 30 seconds).';
+  }catch(error){
+    $('offlineAsrStatus').textContent='Recording could not start';
+    $('offlineAsrDetail').textContent=error?.message||'Microphone unavailable.';
+  }
+});
+$('stopOfflineAsr').addEventListener('click',async()=>{
+  $('stopOfflineAsr').disabled=true;
+  $('offlineAsrStatus').textContent='Transcribing offline…';
+  try{
+    const result=await localTranscriber.stopAndTranscribe();
+    $('offlineAsrTranscript').textContent=result.text||'No speech recognized.';
+    $('offlineAsrStatus').textContent='Offline transcription complete';
+    $('offlineAsrDetail').textContent='Transcript only. It is not automatically counted as a Hifz mistake or accepted as a verified recitation.';
+  }catch(error){
+    $('offlineAsrStatus').textContent='Offline transcription failed';
+    $('offlineAsrDetail').textContent=error?.message||'Unable to transcribe this recording.';
+  }finally{
+    $('startOfflineAsr').disabled=!localModelReady;
+    $('stopOfflineAsr').disabled=true;
   }
 });
 
