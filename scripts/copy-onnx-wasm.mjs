@@ -42,6 +42,15 @@ if (wasmFiles.length === 0) throw new Error("No ONNX Runtime WASM binaries found
 const destination = path.resolve(here, "../vendor/onnxruntime");
 await mkdir(destination, { recursive: true });
 const assets = [];
+const basenameOwners = new Map();
+for (const file of wasmFiles) {
+  const name = path.basename(file);
+  const previous = basenameOwners.get(name);
+  if (previous) {
+    throw new Error(`WASM basename collision: ${previous} and ${file} both map to ${name}`);
+  }
+  basenameOwners.set(name, file);
+}
 for (const file of wasmFiles) {
   const name = path.basename(file);
   const target = path.join(destination, name);
