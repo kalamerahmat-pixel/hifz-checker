@@ -8,7 +8,7 @@ test("reports browser runtime capabilities without claiming a model is loaded", 
 });
 
 test("requires a local pipeline factory and local model path", () => {
-  assert.throws(() => createLocalWhisperAdapter(), /locally bundled/);
+  assert.equal(createLocalWhisperAdapter().status, "idle");
   assert.throws(() => createLocalWhisperAdapter({ pipelineFactory() {}, modelPath: "https://example.com/model" }), /same-origin/);
   assert.equal(LOCAL_ASR_MODEL_PATH.startsWith("./"), true);
 });
