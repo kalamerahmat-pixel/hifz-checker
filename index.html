@@ -381,6 +381,17 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
     </div>
   </section>
 
+  <section class="card no-print" id="offlineAsrPanel">
+    <h2 style="margin-top:0">Offline Quran Recognition (تلاوت کی آف لائن شناخت)</h2>
+    <p class="muted">Local model installation status. This check does not start recording or download model files.</p>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+      <button id="checkOfflineAsr" class="btn-teal" type="button">Check installation</button>
+      <strong id="offlineAsrStatus" role="status" aria-live="polite">Not checked</strong>
+    </div>
+    <p id="offlineAsrDetail" class="muted" aria-live="polite">Model and ONNX runtime assets have not been checked yet.</p>
+    <ul id="offlineAsrProblems" style="padding-inline-start:22px"></ul>
+  </section>
+
   <details class="no-print">
     <summary>Settings (ترتیبات)</summary>
     <div class="settings-body">
@@ -474,6 +485,7 @@ import { summarizeSessionReport } from "./src/core/session-report.js";
 import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
 import { validateQuranPayload } from "./src/core/quran-integrity.js";
 import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
+import { checkLocalAsrInstallation } from "./src/core/local-asr-installation.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1012,6 +1024,42 @@ async function initializeSurahList(){
   }
   await load();
 }
+
+$('checkOfflineAsr').addEventListener('click',async()=>{
+  const button=$('checkOfflineAsr');
+  const status=$('offlineAsrStatus');
+  const detail=$('offlineAsrDetail');
+  const list=$('offlineAsrProblems');
+  button.disabled=true;
+  status.textContent='Checking…';
+  detail.textContent='Checking local model files and ONNX Runtime assets.';
+  list.replaceChildren();
+  try{
+    const result=await checkLocalAsrInstallation();
+    status.textContent=result.ready?'Installation appears complete':'Installation incomplete';
+    status.style.color=result.ready?'var(--teal)':'var(--bad)';
+    const modelCount=result.modelFiles.filter(file=>file.ok).length;
+    const runtimeCount=result.runtimeFiles.filter(file=>file.ok).length;
+    detail.textContent='Model files: '+modelCount+'/'+result.modelFiles.length+' · Runtime assets: '+runtimeCount+'/'+result.runtimeFiles.length+(result.modelRevision?' · Revision: '+result.modelRevision:'');
+    result.problems.forEach(problem=>{
+      const item=document.createElement('li');
+      item.textContent=problem.path+': '+problem.message;
+      list.append(item);
+    });
+    if(result.ready){
+      const item=document.createElement('li');
+      item.textContent='Required files are reachable and their reported sizes match the local inventories. Cryptographic re-verification is not performed by this browser check.';
+      list.append(item);
+    }
+  }catch(error){
+    status.textContent='Check failed';
+    status.style.color='var(--bad)';
+    detail.textContent=error?.message||'Unable to inspect local installation.';
+  }finally{
+    button.disabled=false;
+  }
+});
+
 initializeSurahList();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
