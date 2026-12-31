@@ -53,7 +53,7 @@ for (const file of required) {
   const validHash = isLfs ? /^[a-f0-9]{64}$/i.test(hash || "") : /^[a-f0-9]{40}$/i.test(hash || "");
   if (!validHash) throw new Error(`No supported upstream integrity digest available for ${file}; refusing download`);
   if (!Number.isSafeInteger(entry.size) || entry.size <= 0) throw new Error(`Invalid file size for ${file}`);
-  expectedHashes.set(file, { hash: hash.toLowerCase(), size: entry.size, algorithm: isLfs ? "sha256" : "git-sha1" });
+  expectedHashes.set(file, { hash: hash.toLowerCase(), size: entry.size, algorithm: isLfs ? "sha256" : "sha1" });
 }
 
 await mkdir(targetRoot, { recursive: true });
