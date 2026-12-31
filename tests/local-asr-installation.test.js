@@ -177,5 +177,5 @@ test("service worker bypasses Range requests and never caches partial responses"
   const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(source, /if\s*\(request\.headers\.has\(['"]range['"]\)\)\s*\{\s*event\.respondWith\(fetch\(request\)\);\s*return;/);
   assert.match(source, /response\.status\s*===\s*200/);
-  assert.match(source, /hifz-checker-shell-v8/);
+  assert.match(source, /hifz-checker-shell-v9/);
 });
