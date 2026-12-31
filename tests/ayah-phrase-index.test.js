@@ -4,7 +4,7 @@ import { createAyahPhraseIndex, searchAyahPhraseIndex } from "../src/core/ayah-p
 
 const ayahs = [
   { surah: 1, ayah: 1, tokens: ["بسم", "الله", "الرحمن", "الرحيم"] },
-  { surah: 2, ayah: 2, tokens: ["ذلك", "الكتاب", "لا", "ريب", "فيه"] },
+  { surah: 2, ayah: 2, tokens: ["ذلك", "الكتاب", "لا", "ريب", "فيه", "هدى"] },
   { surah: 3, ayah: 4, tokens: ["لا", "ريب", "فيه", "هدى", "للمتقين"] }
 ];
 const index = createAyahPhraseIndex(ayahs);
