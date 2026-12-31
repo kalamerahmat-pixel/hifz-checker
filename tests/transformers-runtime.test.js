@@ -52,3 +52,13 @@ test("rejects runtime without configurable ONNX WASM backend", async () => {
     /WASM backend/
   );
 });
+
+
+test("uses the same-origin bundled browser runtime by default", async () => {
+  const source = await (await import("node:fs/promises")).readFile(
+    new URL("../src/adapters/transformers-runtime.js", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /import\("\.\.\/\.\.\/vendor\/transformers\/transformers-runtime\.js"\)/);
+  assert.doesNotMatch(source, /import\("@huggingface\/transformers"\)/);
+});
