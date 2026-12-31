@@ -25,7 +25,7 @@ const revision = metadata.sha;
 // The Hub tree API may paginate large repositories. Follow its Link header
 // rather than silently treating the first page as the complete model inventory.
 const tree = [];
-let treeUrl = `${api}/tree/${revision}?recursive=true&expand=true&limit=1000`;
+let treeUrl = `${api}/tree/${revision}?recursive=true&limit=1000`;
 let treePages = 0;
 while (treeUrl) {
   treePages += 1;
