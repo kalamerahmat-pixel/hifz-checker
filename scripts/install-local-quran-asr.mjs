@@ -51,7 +51,7 @@ async function verifyInstallation() {
     if (entry.hash.length !== expectedHashLength) {
       throw new Error("Model verification digest length does not match its algorithm: " + relativePath);
     }
-    await verifyFile(path.join("models", LOCAL_QURAN_ASR_MODEL.folder, relativePath), entry.size, { value: entry.hash, gitBlob: algorithm === "sha1" }, algorithm);
+    await verifyFile(path.join("models", LOCAL_QURAN_ASR_MODEL.folder, relativePath), entry.size, { value: entry.hash, gitBlob: entry.gitBlob === true }, algorithm);
   }
 
   const runtimeRoot = path.join(root, "vendor", "onnxruntime");
