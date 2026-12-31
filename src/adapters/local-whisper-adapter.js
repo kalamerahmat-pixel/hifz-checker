@@ -1,5 +1,4 @@
 import { validateOfflineAsrResult } from "../core/offline-asr-contract.js";
-import { createTransformersPipelineFactory } from "./transformers-runtime.js";
 import { LOCAL_QURAN_ASR_MODEL } from "../core/local-asr-model-manifest.js";
 
 export const LOCAL_ASR_MODEL_PATH = LOCAL_QURAN_ASR_MODEL.folder;
@@ -41,7 +40,14 @@ export function createLocalWhisperAdapter({
       if (loading) throw new Error("Model load already in progress");
       loading = true;
       try {
-        const factory = pipelineFactory || await createTransformersPipelineFactory();
+        let factory = pipelineFactory;
+        if (!factory) {
+          const { createTransformersPipelineFactory } = await import("./transformers-runtime.js");
+          const createBundledFactory = await createTransformersPipelineFactory({
+            importer: () => import("../../vendor/transformers/transformers-runtime.js")
+          });
+          factory = createBundledFactory;
+        }
         pipeline = await factory("automatic-speech-recognition", modelPath, {
           device,
           local_files_only: true,

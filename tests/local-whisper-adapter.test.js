@@ -51,3 +51,13 @@ test("surfaces model loading failures and permits retry", async () => {
   await adapter.load();
   assert.equal(adapter.status, "ready");
 });
+
+
+test("browser adapter imports the generated same-origin Transformers bundle", async () => {
+  const source = await (await import("node:fs/promises")).readFile(
+    new URL("../src/adapters/local-whisper-adapter.js", import.meta.url),
+    "utf8"
+  );
+  assert.ok(source.includes('import("../../vendor/transformers/transformers-runtime.js")'));
+  assert.ok(source.includes('import("./transformers-runtime.js")'));
+});
