@@ -71,3 +71,17 @@ test("loads the bundled Transformers.js package exports, not the wrapper module"
   assert.match(source, /import\("\.\.\/\.\.\/vendor\/transformers\/transformers-runtime\.js"\)/);
   assert.match(source, /importer:\s*async\s*\(\)\s*=>\s*runtime/);
 });
+
+test("accepts a default-exported browser runtime namespace", async () => {
+  const env = { backends: { onnx: { wasm: {} } } };
+  const factory = await createTransformersPipelineFactory({
+    importer: async () => ({
+      default: {
+        env,
+        pipeline: async () => async () => ({ text: "الحمد لله" })
+      }
+    })
+  });
+  assert.equal(env.allowRemoteModels, false);
+  assert.equal(typeof factory, "function");
+});

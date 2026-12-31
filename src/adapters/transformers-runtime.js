@@ -5,8 +5,13 @@ export async function createTransformersPipelineFactory({
   modelRoot = new URL("../../models/", import.meta.url).href,
   wasmRoot = new URL("../../vendor/onnxruntime/", import.meta.url).href
 } = {}) {
-  const runtime = await importer();
-  if (typeof runtime.pipeline !== "function" || !runtime.env) {
+  const imported = await importer();
+  // Browser bundles can expose the package namespace under default when the
+  // upstream browser entry is wrapped by its bundler. Accept either shape.
+  const runtime = imported?.pipeline && imported?.env
+    ? imported
+    : imported?.default;
+  if (typeof runtime?.pipeline !== "function" || !runtime.env) {
     throw new Error("Invalid Transformers.js runtime: pipeline/env exports are required");
   }
   if (!runtime.env.backends?.onnx?.wasm) {
