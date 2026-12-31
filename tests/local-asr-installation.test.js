@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { checkLocalAsrInstallation } from "../src/core/local-asr-installation.js";
 import { LOCAL_QURAN_ASR_MODEL } from "../src/core/local-asr-model-manifest.js";
 
