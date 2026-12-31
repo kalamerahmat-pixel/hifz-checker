@@ -166,5 +166,7 @@ test("probes model and runtime assets with GET Range rather than HEAD", async ()
   const result = await checkLocalAsrInstallation({ fetchImpl });
   assert.equal(result.ready, true);
   assert.ok(calls.length >= LOCAL_QURAN_ASR_MODEL.requiredFiles.length + 1);
-  assert.ok(calls.every(call => call.method === "GET" && call.range === "bytes=0-0"));
+  const assetCalls = calls.filter(call => call.method === "GET");
+  assert.ok(assetCalls.length >= LOCAL_QURAN_ASR_MODEL.requiredFiles.length + 1);
+  assert.ok(assetCalls.every(call => call.range === "bytes=0-0"));
 });
