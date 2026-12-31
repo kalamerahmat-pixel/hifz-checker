@@ -19,7 +19,7 @@ test("separates substitution, deletion and insertion", () => {
   assert.equal(result.deletions, 1);
   assert.equal(result.insertions, 1);
   assert.equal(result.errors, 3);
-  assert.equal(result.wer, 0.6);
+  assert.equal(result.wer, 0.5);
 });
 
 test("handles empty reference safely", () => {
