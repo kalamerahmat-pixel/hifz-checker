@@ -7,9 +7,9 @@ test("reports browser runtime capabilities without claiming a model is loaded", 
   assert.deepEqual(result, { hasWebAssembly: true, hasWebGPU: true, hasMediaDevices: true, canAttemptLocalRuntime: true });
 });
 
-test("requires a local pipeline factory and local model path", () => {
+test("requires a local pipeline factory and safe local model folder", () => {
   assert.equal(createLocalWhisperAdapter().status, "idle");
-  assert.throws(() => createLocalWhisperAdapter({ pipelineFactory() {}, modelPath: "https://example.com/model" }), /same-origin/);
+  assert.throws(() => createLocalWhisperAdapter({ pipelineFactory() {}, modelPath: "https://example.com/model" }), /safe local model folder/);
   assert.equal(LOCAL_ASR_MODEL_PATH, "whisper-base-ar-quran-onnx");
 });
 
