@@ -28,7 +28,7 @@ test("rejects broken global numbering and ayah numbering", () => {
 
 test("rejects unexpected surah and invalid surah transition", () => {
   assert.throws(() => validateQuranPayload({ ayahs: [ayah(2, 1, 8)] }, { surahNumber: 1 }), /Unexpected surah/);
-  assert.throws(() => validateQuranPayload({ ayahs: [ayah(1, 1, 1), ayah(2, 2, 9)] }), /does not start at ayah 1/);
+  assert.throws(() => validateQuranPayload({ ayahs: [ayah(1, 1, 1), ayah(2, 2, 9)] }), /Global ayah sequence break/);
 });
 
 test("rejects a truncated complete-surah payload", () => {
