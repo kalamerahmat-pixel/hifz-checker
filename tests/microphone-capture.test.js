@@ -10,7 +10,9 @@ test("requires microphone permission support and AudioWorklet", async () => {
   const noMic = createMicrophoneCapture({ navigatorRef: {}, AudioContextClass: class MockContext {} });
   await assert.rejects(() => noMic.start(), /Microphone capture is unavailable/);
 
-  class MockContext {}
+  class MockContext {
+    async close() { this.state = "closed"; }
+  }
   MockContext.prototype.audioWorklet = {};
   const noWorklet = createMicrophoneCapture({
     navigatorRef: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } },
