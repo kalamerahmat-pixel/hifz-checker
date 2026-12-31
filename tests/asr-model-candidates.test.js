@@ -5,7 +5,7 @@ import { ASR_MODEL_CANDIDATES, getPrimaryBrowserAsrCandidate } from "../src/core
 test("selects only the documented browser prototype candidate", () => {
   const candidate = getPrimaryBrowserAsrCandidate();
   assert.equal(candidate.id, "onnx-community/whisper-base-ar-quran-ONNX");
-  assert.equal(candidate.status, "candidate-not-integrated");
+  assert.equal(candidate.status, "local-package-manifest-defined-not-installed");
   assert.equal(candidate.license, "apache-2.0");
 });
 
@@ -15,5 +15,6 @@ test("does not promote research candidates to production", () => {
 
 test("records quantized model weight footprint", () => {
   const candidate = getPrimaryBrowserAsrCandidate();
-  assert.equal(candidate.quantizedEncoderApproxMb + candidate.quantizedDecoderApproxMb, 97.8);
+  const total = candidate.quantizedEncoderApproxMb + candidate.quantizedDecoderApproxMb;
+  assert.ok(Math.abs(total - 97.8) < 1e-9);
 });
