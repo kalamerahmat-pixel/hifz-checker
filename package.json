@@ -8,7 +8,7 @@
     "prepare:wasm": "node scripts/copy-onnx-wasm.mjs",
     "download:quran-model": "node scripts/download-quran-asr-model.mjs",
     "install:quran-asr": "node scripts/install-local-quran-asr.mjs",
-    "build:asr-runtime": "esbuild src/adapters/transformers-runtime.js --bundle --format=esm --platform=browser --target=es2022 --outfile=vendor/transformers/transformers-runtime.js"
+    "build:asr-runtime": "node scripts/build-transformers-runtime.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "4.4.0"
