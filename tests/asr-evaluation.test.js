@@ -14,7 +14,7 @@ test("reports exact transcript as zero WER", () => {
 });
 
 test("separates substitution, deletion and insertion", () => {
-  const result = evaluateAsrTranscript("الحمد لله رب العالمين الرحمن", "الحمد لله كريم الرحمن زيادة");
+  const result = evaluateAsrTranscript("الحمد لله رب العالمين الرحمن الرحيم", "الحمد لله كريم الرحمن الرحيم زيادة");
   assert.equal(result.substitutions, 1);
   assert.equal(result.deletions, 1);
   assert.equal(result.insertions, 1);
