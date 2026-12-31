@@ -25,7 +25,7 @@ const revision = metadata.sha;
 // The Hub tree API may paginate large repositories. Follow its Link header
 // rather than silently treating the first page as the complete model inventory.
 const tree = [];
-let treeUrl = `${api}/tree/${revision}?recursive=true&expand=true&limit=1000`;
+let treeUrl = `${api}/tree/${revision}?recursive=true&limit=1000`;
 let treePages = 0;
 while (treeUrl) {
   treePages += 1;
@@ -70,22 +70,30 @@ for (const file of required) {
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) throw new Error(`Download failed for ${file}: HTTP ${response.status}`);
   const digest = createHash(algorithm === "sha256" ? "sha256" : "sha1");
-  if (algorithm === "git-sha1") digest.update("blob " + expectedSize + String.fromCharCode(0));
+  const gitBlobDigest = algorithm === "git-sha1" ? createHash("sha1") : null;
+  if (gitBlobDigest) gitBlobDigest.update("blob " + expectedSize + String.fromCharCode(0));
   let bytes = 0;
   const verifier = new Transform({
     transform(chunk, encoding, callback) {
       bytes += chunk.length;
       digest.update(chunk);
+      gitBlobDigest?.update(chunk);
       callback(null, chunk);
     }
   });
   try {
     await pipeline(response.body, verifier, createWriteStream(temporary));
     const actualHash = digest.digest("hex");
+    const actualGitBlobHash = gitBlobDigest?.digest("hex") || null;
     if (bytes !== expectedSize) throw new Error(`Size mismatch for ${file}: expected ${expectedSize}, got ${bytes}`);
-    if (actualHash !== expectedHash) throw new Error(`${algorithm} mismatch for ${file}`);
+    const gitBlob = algorithm === "git-sha1" && actualGitBlobHash === expectedHash;
+    const rawSha1 = algorithm === "git-sha1" && actualHash === expectedHash;
+    if (algorithm === "sha256" ? actualHash !== expectedHash : !(gitBlob || rawSha1)) {
+      throw new Error(`${algorithm} mismatch for ${file} (neither raw SHA-1 nor Git blob SHA-1 matched)`);
+    }
+    expectedHashes.get(file).gitBlob = gitBlob;
     await rename(temporary, destination);
-    console.log(`Verified ${file} (${bytes} bytes)`);
+    console.log(`Verified ${file} (${bytes} bytes; ${algorithm === "sha256" ? "SHA-256" : gitBlob ? "Git blob SHA-1" : "raw SHA-1"})`);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;
@@ -93,7 +101,12 @@ for (const file of required) {
 }
 await writeFileJson(path.join(targetRoot, "download-manifest.json"), {
   modelId, revision, downloadedAt: new Date().toISOString(),
-  files: Object.fromEntries([...expectedHashes.entries()].map(([file, value]) => [file, value]))
+  files: Object.fromEntries([...expectedHashes.entries()].map(([file, value]) => [file, {
+    size: value.size,
+    hash: value.hash,
+    algorithm: value.algorithm === "sha256" ? "sha256" : "sha1",
+    gitBlob: value.gitBlob === true
+  }]))
 });
 console.log(`Model downloaded and verified at models/${folder} (revision ${revision})`);
 
