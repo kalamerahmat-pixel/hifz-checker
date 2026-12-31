@@ -1,5 +1,5 @@
 import { validateOfflineAsrResult } from "../core/offline-asr-contract.js";
-import { createTransformersPipelineFactory } from "./transformers-runtime.js";
+import { createTransformersPipelineFactory } from "../../vendor/transformers/transformers-runtime.js";
 import { LOCAL_QURAN_ASR_MODEL } from "../core/local-asr-model-manifest.js";
 
 export const LOCAL_ASR_MODEL_PATH = LOCAL_QURAN_ASR_MODEL.folder;
