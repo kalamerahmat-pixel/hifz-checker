@@ -87,11 +87,11 @@ export async function checkLocalAsrInstallation({
     }
     if (!safeRelativePath(relativePath)) throw new Error(`Unsafe model path in manifest: ${relativePath}`);
     const result = await requestHead(fetchImpl, new URL(relativePath.split("/").map(encodeURIComponent).join("/"), modelRoot));
-    // GitHub Pages may serve JSON/WASM with gzip or Brotli content encoding.
-    // In that case Content-Length is the encoded transfer size, not the
-    // original file size recorded by the build manifest.
-    const sizeMatches = result.contentEncoding !== "identity" || result.size === null || result.size === metadata.size;
-    const ok = result.ok && sizeMatches;
+    // HEAD Content-Length is not a reliable integrity signal on GitHub Pages:
+    // intermediaries may compress, transform, or omit the representation size.
+    // The build pipeline already verifies each asset's digest and byte size;
+    // this browser check verifies that the deployed URL is reachable.
+    const ok = result.ok;
     modelFiles.push({ path: relativePath, ok, expectedSize: metadata.size, actualSize: result.size, status: result.status });
     if (!ok) problems.push({ kind: "model-file", path: relativePath, message: result.ok ? "File size does not match download manifest" : `File unavailable (HTTP ${result.status})` });
     completedChecks += 1;
@@ -119,7 +119,10 @@ export async function checkLocalAsrInstallation({
         continue;
       }
       const result = await requestHead(fetchImpl, new URL(asset.path.split("/").map(encodeURIComponent).join("/"), wasmRoot));
-      const ok = result.ok && (result.contentEncoding !== "identity" || result.size === null || result.size === asset.size);
+      // Runtime files are also size/hash verified during the Pages build.
+      // Browser-side HEAD only checks availability; Content-Length can reflect
+      // a transformed transfer representation rather than the source asset.
+      const ok = result.ok;
       runtimeFiles.push({ path: asset.path, ok, expectedSize: asset.size, actualSize: result.size, status: result.status });
       if (!ok) problems.push({ kind: "runtime-file", path: asset.path, message: result.ok ? "File size does not match runtime inventory" : `File unavailable (HTTP ${result.status})` });
       completedChecks += 1;

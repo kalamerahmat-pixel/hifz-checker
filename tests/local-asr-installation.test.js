@@ -31,10 +31,11 @@ test("reports missing model files", async () => {
   assert.ok(result.problems.some(problem => problem.path === "config.json"));
 });
 
-test("rejects size mismatches and missing runtime inventory", async () => {
+test("ignores unreliable HEAD content lengths but rejects missing runtime inventory", async () => {
   const result = await checkLocalAsrInstallation({ fetchImpl: fakeFetch({ badSize: new Set(["tokenizer.json"]), noRuntime: true }) });
+  assert.equal(result.modelReady, true);
   assert.equal(result.ready, false);
-  assert.ok(result.problems.some(problem => problem.path === "tokenizer.json"));
+  assert.ok(!result.problems.some(problem => problem.path === "tokenizer.json"));
   assert.ok(result.problems.some(problem => problem.kind === "runtime-manifest"));
 });
 
@@ -142,6 +143,14 @@ test("accepts compressed Pages responses whose transfer size differs from manife
     };
   };
   const result = await checkLocalAsrInstallation({ fetchImpl });
+  assert.equal(result.ready, true);
+  assert.equal(result.problems.length, 0);
+});
+
+
+test("accepts identity-encoded assets when HEAD Content-Length differs", async () => {
+  const baseFetch = fakeFetch({ badSize: new Set(["config.json", "ort-wasm-simd-threaded.wasm"]) });
+  const result = await checkLocalAsrInstallation({ fetchImpl: baseFetch });
   assert.equal(result.ready, true);
   assert.equal(result.problems.length, 0);
 });
