@@ -59,5 +59,5 @@ test("uses the same-origin bundled browser runtime by default", async () => {
     new URL("../src/adapters/transformers-runtime.js", import.meta.url),
     "utf8"
   );
-  assert.match(source, /import\("@huggingface\\/transformers"\)/);
+  assert.ok(source.includes('import("@huggingface/transformers")'));
 });
