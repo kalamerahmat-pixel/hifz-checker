@@ -1,7 +1,7 @@
 // Lazy-load Transformers.js and force all model + WASM assets to same-origin paths.
 // Missing local assets must fail closed: no CDN fallback is permitted.
 export async function createTransformersPipelineFactory({
-  importer = () => import("@huggingface/transformers"),
+  importer = () => import("../../vendor/transformers/transformers-runtime.js"),
   modelRoot = new URL("../../models/", import.meta.url).href,
   wasmRoot = new URL("../../vendor/onnxruntime/", import.meta.url).href
 } = {}) {
