@@ -61,3 +61,13 @@ test("uses the same-origin bundled browser runtime by default", async () => {
   );
   assert.ok(source.includes('import("@huggingface/transformers")'));
 });
+
+
+test("loads the bundled Transformers.js package exports, not the wrapper module", async () => {
+  const source = await (await import("node:fs/promises")).readFile(
+    new URL("../src/adapters/local-whisper-adapter.js", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /import\("\.\.\/\.\.\/vendor\/transformers\/transformers-runtime\.js"\)/);
+  assert.match(source, /importer:\s*async\s*\(\)\s*=>\s*runtime/);
+});
