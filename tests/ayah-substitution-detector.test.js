@@ -33,7 +33,7 @@ test("excludes the currently selected ayah", () => {
 test("reports ambiguity when two ayahs contain an equally long phrase", () => {
   const result = detectPossibleAyahSubstitution(current, [
     { surah: 2, ayah: 1, tokens: ["رب", "العالمين", "الرحمن"] },
-    { surah: 3, ayah: 1, tokens: ["رب", "العالمين", "الملك"] }
+    { surah: 3, ayah: 1, tokens: ["رب", "العالمين", "الرحمن"] }
   ], ["رب", "العالمين", "الرحمن"]);
   assert.equal(result.detected, true);
   assert.equal(result.ambiguous, true);
