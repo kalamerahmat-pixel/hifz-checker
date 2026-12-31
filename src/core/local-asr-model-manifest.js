@@ -22,7 +22,6 @@ export const LOCAL_QURAN_ASR_MODEL = Object.freeze({
     "vocab.json",
     "merges.txt",
     "normalizer.json",
-    "quantize_config.json",
     "onnx/encoder_model_quantized.onnx",
     "onnx/decoder_model_merged_quantized.onnx"
   ]),
