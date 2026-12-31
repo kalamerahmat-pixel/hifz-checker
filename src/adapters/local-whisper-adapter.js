@@ -43,7 +43,7 @@ export function createLocalWhisperAdapter({
         let factory = pipelineFactory;
         if (!factory) {
           const { createTransformersPipelineFactory } = await import("./transformers-runtime.js");
-          const runtime = await import("../../vendor/transformers/transformers-runtime.js");
+          const runtime = await import("../../vendor/transformers/transformers-runtime.js?v=20261231-10");
           factory = await createTransformersPipelineFactory({ importer: async () => runtime });
         }
         pipeline = await factory("automatic-speech-recognition", modelPath, {

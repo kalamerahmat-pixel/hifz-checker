@@ -12,7 +12,8 @@ export async function createTransformersPipelineFactory({
     ? imported
     : imported?.default;
   if (typeof runtime?.pipeline !== "function" || !runtime.env) {
-    throw new Error("Invalid Transformers.js runtime: pipeline/env exports are required");
+    const available = imported && typeof imported === "object" ? Object.keys(imported).join(", ") : typeof imported;
+    throw new Error(`Invalid Transformers.js runtime: pipeline/env exports are required (received: ${available || "no exports"})`);
   }
   if (!runtime.env.backends?.onnx?.wasm) {
     throw new Error("Transformers.js ONNX WASM backend configuration is unavailable");
