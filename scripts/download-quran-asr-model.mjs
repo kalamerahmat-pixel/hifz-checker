@@ -53,7 +53,7 @@ for (const file of required) {
   const validHash = isLfs ? /^[a-f0-9]{64}$/i.test(hash || "") : /^[a-f0-9]{40}$/i.test(hash || "");
   if (!validHash) throw new Error(`No supported upstream integrity digest available for ${file}; refusing download`);
   if (!Number.isSafeInteger(entry.size) || entry.size <= 0) throw new Error(`Invalid file size for ${file}`);
-  expectedHashes.set(file, { hash: hash.toLowerCase(), size: entry.size, algorithm: isLfs ? "sha256" : "sha1" });
+  expectedHashes.set(file, { hash: hash.toLowerCase(), size: entry.size, algorithm: isLfs ? "sha256" : "git-sha1" });
 }
 
 await mkdir(targetRoot, { recursive: true });
@@ -101,7 +101,12 @@ for (const file of required) {
 }
 await writeFileJson(path.join(targetRoot, "download-manifest.json"), {
   modelId, revision, downloadedAt: new Date().toISOString(),
-  files: Object.fromEntries([...expectedHashes.entries()].map(([file, value]) => [file, value]))
+  files: Object.fromEntries([...expectedHashes.entries()].map(([file, value]) => [file, {
+    size: value.size,
+    hash: value.hash,
+    algorithm: value.algorithm === "sha256" ? "sha256" : "sha1",
+    gitBlob: value.gitBlob === true
+  }]))
 });
 console.log(`Model downloaded and verified at models/${folder} (revision ${revision})`);
 
