@@ -14,11 +14,10 @@ export const TANZIL_SIMPLE_SOURCE = Object.freeze({
 });
 
 /**
- * Parse Tanzil's pipe-delimited Simple text into an app payload.
- * The supplied source string is never mutated. Comment/license lines are
- * retained in the source file and skipped only in this in-memory index.
+ * Parse Tanzil's pipe-delimited Simple text. Complete-reference validation is
+ * the default; partial mode is intended only for isolated parser unit fixtures.
  */
-export function parseTanzilSimpleText(sourceText) {
+export function parseTanzilSimpleText(sourceText, { requireComplete = true } = {}) {
   if (typeof sourceText !== "string" || !sourceText.length) {
     throw new TypeError("Tanzil source must be a non-empty string");
   }
@@ -70,12 +69,12 @@ export function parseTanzilSimpleText(sourceText) {
     previousAyah = numberInSurah;
   }
 
-  if (ayahs.length !== TANZIL_SIMPLE_SOURCE.expectedAyahCount) {
+  if (requireComplete && ayahs.length !== TANZIL_SIMPLE_SOURCE.expectedAyahCount) {
     throw new Error("Tanzil source has " + ayahs.length + " ayahs; expected " +
       TANZIL_SIMPLE_SOURCE.expectedAyahCount);
   }
-  if (previousSurah !== TANZIL_SIMPLE_SOURCE.expectedSurahCount ||
-      previousAyah !== QURAN_SURAH_AYAH_COUNTS[113]) {
+  if (requireComplete && (previousSurah !== TANZIL_SIMPLE_SOURCE.expectedSurahCount ||
+      previousAyah !== QURAN_SURAH_AYAH_COUNTS[113])) {
     throw new Error("Tanzil source does not end at surah 114's final ayah");
   }
 
