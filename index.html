@@ -707,6 +707,10 @@ function track(t,unsure){
     if(at<0&&t.length>=4&&p>0)for(let i=p+1;i<Math.min(words.length,p+4);i++)if(near(t,words[i].n)){at=i;break}
   }
   if(at<0){if(unsure)return false;prevTok=t;return true}
+  // An exact match at a later expected position confirms that the cursor
+  // passed over one or more Quran words. Preserve that evidence for ayah
+  // coverage so a single omission is not hidden by the percentage threshold.
+  for(let i=p;i<at;i++)if(!words[i].hit)words[i].skipped=true;
   prevTok=t;words[at].hit=true;p=at+1;
   judge(p-2);
   if(p>=words.length){judge(p);say(`ختم۔ ${mistakes} آیات میں غلطی۔`);stop();return true}
@@ -719,7 +723,7 @@ function judge(limit){
     while(e<words.length&&words[e].ay===words[done].ay&&words[e].su===words[done].su)e++;
     if(e>limit)break;
     const part=words.slice(done,e);
-    const coverage=evaluateAyahCoverage(part.map(w=>({hit:w.hit,letters:letters[w.n]})));
+    const coverage=evaluateAyahCoverage(part.map(w=>({hit:w.hit,skipped:w.skipped===true,letters:letters[w.n]})));
     const miss=coverage.missing;
     checked++;
     if(coverage.shouldFlag){
@@ -894,7 +898,7 @@ $('start').onclick=()=>{
 $('hint').onclick=()=>{if(words[p]){words[p].el.classList.add('show');arm()}};
 function reset(){
   p=mistakes=forgot=0;flagged=-1;done=checked=0;prevTok='';$('summary').textContent='';
-  words.forEach(w=>{delete w.miss;delete w.hit;w.el.classList.remove('err','show','bad')});
+  words.forEach(w=>{delete w.miss;delete w.hit;delete w.skipped;w.el.classList.remove('err','show','bad')});
   paint();
 }
 $('reset').onclick=()=>{stop();reset();say('Ready.')};
