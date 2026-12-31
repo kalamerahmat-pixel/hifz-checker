@@ -23,7 +23,7 @@ test("mostly missing ayah is classified as likely skipped", () => {
   const result = evaluateAyahCoverage([{ hit: false }, { hit: false }, { hit: false }, { hit: true }]);
   assert.equal(result.shouldFlag, true);
   assert.equal(result.isLikelySkipped, false);
-  const skipped = evaluateAyahCoverage([{ hit: false }, { hit: false }, { hit: false }, { hit: false }, { hit: true }]);
+  const skipped = evaluateAyahCoverage([{ hit: false }, { hit: false }, { hit: false }, { hit: false }, { hit: false }, { hit: true }]);
   assert.equal(skipped.isLikelySkipped, true);
 });
 
