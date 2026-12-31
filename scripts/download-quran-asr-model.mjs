@@ -70,22 +70,30 @@ for (const file of required) {
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) throw new Error(`Download failed for ${file}: HTTP ${response.status}`);
   const digest = createHash(algorithm === "sha256" ? "sha256" : "sha1");
-  if (algorithm === "git-sha1") digest.update("blob " + expectedSize + String.fromCharCode(0));
+  const gitBlobDigest = algorithm === "git-sha1" ? createHash("sha1") : null;
+  if (gitBlobDigest) gitBlobDigest.update("blob " + expectedSize + String.fromCharCode(0));
   let bytes = 0;
   const verifier = new Transform({
     transform(chunk, encoding, callback) {
       bytes += chunk.length;
       digest.update(chunk);
+      gitBlobDigest?.update(chunk);
       callback(null, chunk);
     }
   });
   try {
     await pipeline(response.body, verifier, createWriteStream(temporary));
     const actualHash = digest.digest("hex");
+    const actualGitBlobHash = gitBlobDigest?.digest("hex") || null;
     if (bytes !== expectedSize) throw new Error(`Size mismatch for ${file}: expected ${expectedSize}, got ${bytes}`);
-    if (actualHash !== expectedHash) throw new Error(`${algorithm} mismatch for ${file}`);
+    const gitBlob = algorithm === "git-sha1" && actualGitBlobHash === expectedHash;
+    const rawSha1 = algorithm === "git-sha1" && actualHash === expectedHash;
+    if (algorithm === "sha256" ? actualHash !== expectedHash : !(gitBlob || rawSha1)) {
+      throw new Error(`${algorithm} mismatch for ${file} (neither raw SHA-1 nor Git blob SHA-1 matched)`);
+    }
+    expectedHashes.get(file).gitBlob = gitBlob;
     await rename(temporary, destination);
-    console.log(`Verified ${file} (${bytes} bytes)`);
+    console.log(`Verified ${file} (${bytes} bytes; ${algorithm === "sha256" ? "SHA-256" : gitBlob ? "Git blob SHA-1" : "raw SHA-1"})`);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;
