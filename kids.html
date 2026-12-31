@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ننھے حفاظ</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sky:#e8f4fb;--card:#fff;--ink:#163047;--blue:#1f6f9f;--gold:#f4b63f;--line:#c5dcea}
+@media(prefers-color-scheme:dark){:root{--sky:#0f2233;--card:#183349;--ink:#eef7fd;--blue:#7cc3ea;--line:#2c4d66}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--ink);font:17px/2.1 "Noto Nastaliq Urdu",serif;padding-bottom:env(safe-area-inset-bottom)}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:2rem;margin:0;text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center}
+a{color:var(--blue)}
+#stars{font-size:1.2rem}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:18px;padding:8px 14px;min-height:56px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue)}
+select#surah{width:100%;margin:12px 0}
+#ayah{background:var(--card);border-radius:28px 28px 8px 8px;border-bottom:6px solid var(--gold);direction:rtl;text-align:center;font:2.2rem/2.3 "Amiri Quran",serif;padding:24px 14px;min-height:220px}
+#count{text-align:center;margin:6px}
+.row{display:flex;gap:10px;margin:10px 0}
+.row>*{flex:1}
+#play{background:var(--gold);border-color:var(--gold);color:#163047;font-weight:700;font-size:1.3rem;width:100%}
+#msg{text-align:center;min-height:2em}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><a href="./">حفاظ کا صفحہ</a><span id="stars"></span></div>
+ <h1>ننھے حفاظ</h1>
+ <select id="surah" aria-label="سورت"></select>
+ <div id="ayah" lang="ar">…</div>
+ <p id="count"></p>
+ <button id="play" disabled>▶ سنیں</button>
+ <div class="row">
+  <button id="prev">پچھلی آیت</button>
+  <button id="next">اگلی آیت</button>
+ </div>
+ <div class="row">
+  <label>کتنی بار سنیں <select id="times"><option>1</option><option selected>3</option><option>5</option><option>10</option></select></label>
+  <button id="hide">آیت چھپائیں</button>
+ </div>
+ <button id="done" style="width:100%">⭐ مجھے سورت یاد ہو گئی</button>
+ <p id="msg" role="status"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const audio=new Audio();
+let ayahs=[],i=0,round=0,hidden=false,playing=false,token=0;
+const get=u=>fetch('https://api.alquran.cloud/v1/'+u).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>j.data);
+const plain=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/ٱ/g,'ا');
+let stars;try{stars=JSON.parse(localStorage.getItem('kidStars'))||[]}catch(e){stars=[]}
+const showStars=()=>$('stars').textContent='⭐ '+stars.length;
+function stop(){playing=false;audio.pause();$('play').textContent='▶ سنیں';$('count').textContent=ayahs[i]?`آیت ${ayahs[i].numberInSurah} از ${ayahs.length}`:''}
+function show(){
+ const a=ayahs[i];let t=a.text;
+ const w=t.split(' ');
+ if(a.numberInSurah===1&&+$('surah').value!==1&&plain(w[0])==='بسم')t=w.slice(4).join(' ');
+ $('ayah').textContent=hidden?'⭐ ⭐ ⭐':t;
+ $('prev').disabled=i===0;$('next').disabled=i===ayahs.length-1;
+ audio.src=`https://cdn.islamic.network/quran/audio/128/ar.husary/${a.number}.mp3`;
+ stop();
+}
+function start(){
+ playing=true;$('play').textContent='⏸ روکیں';
+ $('count').textContent=`آیت ${ayahs[i].numberInSurah} — بار ${round+1} از ${$('times').value}`;
+ audio.currentTime=0;
+ audio.play().catch(()=>{stop();$('msg').textContent='آواز نہیں چل سکی۔ انٹرنیٹ دیکھیں۔'});
+}
+audio.onended=()=>{
+ if(!playing)return;
+ if(++round<+$('times').value){$('count').textContent='اب آپ دہرائیں';setTimeout(()=>playing&&start(),Math.max(1500,audio.duration*1000))}
+ else{stop();$('msg').textContent='شاباش! اب اگلی آیت۔'}
+};
+$('play').onclick=()=>{$('msg').textContent='';if(playing)stop();else{round=0;start()}};
+$('prev').onclick=()=>{i--;show()};
+$('next').onclick=()=>{i++;show();$('msg').textContent=''};
+$('hide').onclick=()=>{hidden=!hidden;$('hide').textContent=hidden?'آیت دکھائیں':'آیت چھپائیں';if(ayahs.length)show()};
+$('done').onclick=()=>{
+ const s=+$('surah').value;
+ if(!stars.includes(s))stars.push(s);
+ try{localStorage.setItem('kidStars',JSON.stringify(stars))}catch(e){}
+ showStars();$('msg').textContent='ماشاءاللہ! استاد کو بھی سنائیں۔';
+};
+async function load(){
+ const mine=++token;stop();$('play').disabled=true;$('msg').textContent='';
+ try{
+  const d=await get(`surah/${$('surah').value}/quran-uthmani`);
+  if(mine!==token)return;
+  ayahs=d.ayahs;i=0;show();$('play').disabled=false;
+ }catch(e){$('msg').textContent='قرآن لوڈ نہیں ہوا۔ انٹرنیٹ دیکھ کر صفحہ دوبارہ کھولیں۔'}
+}
+$('surah').onchange=load;
+showStars();
+get('surah').then(list=>{
+ [list[0],...list.slice(92).reverse()].forEach(s=>$('surah').add(new Option(s.name,s.number)));
+ load();
+}).catch(()=>{$('msg').textContent='قرآن لوڈ نہیں ہوا۔ انٹرنیٹ دیکھ کر صفحہ دوبارہ کھولیں۔'});
+</script>
+</body>
+</html>
