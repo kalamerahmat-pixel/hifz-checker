@@ -154,3 +154,17 @@ test("accepts identity-encoded assets when HEAD Content-Length differs", async (
   assert.equal(result.ready, true);
   assert.equal(result.problems.length, 0);
 });
+
+
+test("probes model and runtime assets with GET Range rather than HEAD", async () => {
+  const calls = [];
+  const baseFetch = fakeFetch();
+  const fetchImpl = async (input, options = {}) => {
+    calls.push({ method: options.method, range: options.headers?.Range });
+    return baseFetch(input, options);
+  };
+  const result = await checkLocalAsrInstallation({ fetchImpl });
+  assert.equal(result.ready, true);
+  assert.ok(calls.length >= LOCAL_QURAN_ASR_MODEL.requiredFiles.length + 1);
+  assert.ok(calls.every(call => call.method === "GET" && call.range === "bytes=0-0"));
+});
