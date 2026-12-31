@@ -13,7 +13,12 @@ function safeRelativePath(value) {
 async function requestHead(fetchImpl, url) {
   try {
     const response = await fetchImpl(url, { method: "HEAD", cache: "no-store" });
-    return { ok: response.ok, status: response.status, size: Number(response.headers?.get?.("content-length")) || null };
+    return {
+      ok: response.ok,
+      status: response.status,
+      size: Number(response.headers?.get?.("content-length")) || null,
+      contentEncoding: response.headers?.get?.("content-encoding") || "identity"
+    };
   } catch (error) {
     return { ok: false, status: 0, error: error?.message || "Network request failed" };
   }
@@ -82,7 +87,10 @@ export async function checkLocalAsrInstallation({
     }
     if (!safeRelativePath(relativePath)) throw new Error(`Unsafe model path in manifest: ${relativePath}`);
     const result = await requestHead(fetchImpl, new URL(relativePath.split("/").map(encodeURIComponent).join("/"), modelRoot));
-    const sizeMatches = result.size === null || result.size === metadata.size;
+    // GitHub Pages may serve JSON/WASM with gzip or Brotli content encoding.
+    // In that case Content-Length is the encoded transfer size, not the
+    // original file size recorded by the build manifest.
+    const sizeMatches = result.contentEncoding !== "identity" || result.size === null || result.size === metadata.size;
     const ok = result.ok && sizeMatches;
     modelFiles.push({ path: relativePath, ok, expectedSize: metadata.size, actualSize: result.size, status: result.status });
     if (!ok) problems.push({ kind: "model-file", path: relativePath, message: result.ok ? "File size does not match download manifest" : `File unavailable (HTTP ${result.status})` });
@@ -111,7 +119,7 @@ export async function checkLocalAsrInstallation({
         continue;
       }
       const result = await requestHead(fetchImpl, new URL(asset.path.split("/").map(encodeURIComponent).join("/"), wasmRoot));
-      const ok = result.ok && (result.size === null || result.size === asset.size);
+      const ok = result.ok && (result.contentEncoding !== "identity" || result.size === null || result.size === asset.size);
       runtimeFiles.push({ path: asset.path, ok, expectedSize: asset.size, actualSize: result.size, status: result.status });
       if (!ok) problems.push({ kind: "runtime-file", path: asset.path, message: result.ok ? "File size does not match runtime inventory" : `File unavailable (HTTP ${result.status})` });
       completedChecks += 1;
