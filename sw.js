@@ -1,4 +1,4 @@
-const CACHE_NAME='hifz-checker-shell-v9';
+const CACHE_NAME='hifz-checker-shell-v10';
 const APP_SHELL=[
   './',
   './index.html',
