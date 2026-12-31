@@ -128,3 +128,20 @@ test("rejects non-immutable model revision strings", async () => {
   assert.equal(result.modelReady, false);
   assert.ok(result.problems.some(problem => problem.kind === "model-manifest"));
 });
+
+
+test("accepts compressed Pages responses whose transfer size differs from manifest size", async () => {
+  const baseFetch = fakeFetch();
+  const fetchImpl = async (input, options = {}) => {
+    const response = await baseFetch(input, options);
+    const url = new URL(input);
+    if (url.pathname.endsWith("/download-manifest.json") || url.pathname.endsWith("/runtime-assets.json")) return response;
+    return {
+      ...response,
+      headers: { get: name => name === "content-length" ? "42" : name === "content-encoding" ? "br" : null }
+    };
+  };
+  const result = await checkLocalAsrInstallation({ fetchImpl });
+  assert.equal(result.ready, true);
+  assert.equal(result.problems.length, 0);
+});
