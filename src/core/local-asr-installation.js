@@ -10,15 +10,24 @@ function safeRelativePath(value) {
     value.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
-async function requestHead(fetchImpl, url) {
+async function requestAsset(fetchImpl, url) {
   try {
-    const response = await fetchImpl(url, { method: "HEAD", cache: "no-store" });
-    return {
+    // Probe with GET because some static hosts/CDN paths do not handle HEAD
+    // consistently. A one-byte Range request avoids downloading large ONNX
+    // weights; cancel the response body immediately after headers arrive.
+    const response = await fetchImpl(url, {
+      method: "GET",
+      headers: { Range: "bytes=0-0" },
+      cache: "no-store"
+    });
+    const result = {
       ok: response.ok,
       status: response.status,
       size: Number(response.headers?.get?.("content-length")) || null,
       contentEncoding: response.headers?.get?.("content-encoding") || "identity"
     };
+    try { await response.body?.cancel?.(); } catch {}
+    return result;
   } catch (error) {
     return { ok: false, status: 0, error: error?.message || "Network request failed" };
   }
@@ -86,7 +95,7 @@ export async function checkLocalAsrInstallation({
       continue;
     }
     if (!safeRelativePath(relativePath)) throw new Error(`Unsafe model path in manifest: ${relativePath}`);
-    const result = await requestHead(fetchImpl, new URL(relativePath.split("/").map(encodeURIComponent).join("/"), modelRoot));
+    const result = await requestAsset(fetchImpl, new URL(relativePath.split("/").map(encodeURIComponent).join("/"), modelRoot));
     // HEAD Content-Length is not a reliable integrity signal on GitHub Pages:
     // intermediaries may compress, transform, or omit the representation size.
     // The build pipeline already verifies each asset's digest and byte size;
@@ -118,7 +127,7 @@ export async function checkLocalAsrInstallation({
         reportProgress("runtime", String(asset.path || "invalid asset"));
         continue;
       }
-      const result = await requestHead(fetchImpl, new URL(asset.path.split("/").map(encodeURIComponent).join("/"), wasmRoot));
+      const result = await requestAsset(fetchImpl, new URL(asset.path.split("/").map(encodeURIComponent).join("/"), wasmRoot));
       // Runtime files are also size/hash verified during the Pages build.
       // Browser-side HEAD only checks availability; Content-Length can reflect
       // a transformed transfer representation rather than the source asset.
