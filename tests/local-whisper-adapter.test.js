@@ -58,6 +58,6 @@ test("browser adapter imports the generated same-origin Transformers bundle", as
     new URL("../src/adapters/local-whisper-adapter.js", import.meta.url),
     "utf8"
   );
-  assert.ok(source.includes('../../vendor/transformers/transformers-runtime.js'));
-  assert.ok(!source.includes('./transformers-runtime.js'));
+  assert.ok(source.includes('import("../../vendor/transformers/transformers-runtime.js")'));
+  assert.ok(source.includes('import("./transformers-runtime.js")'));
 });
