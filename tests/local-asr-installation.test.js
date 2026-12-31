@@ -170,3 +170,11 @@ test("probes model and runtime assets with GET Range rather than HEAD", async ()
   assert.ok(assetCalls.length >= LOCAL_QURAN_ASR_MODEL.requiredFiles.length + 1);
   assert.ok(assetCalls.every(call => call.range === "bytes=0-0"));
 });
+
+
+test("service worker bypasses Range requests and never caches partial responses", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  assert.match(source, /if\s*\(request\.headers\.has\(['"]range['"]\)\)\s*\{\s*event\.respondWith\(fetch\(request\)\);\s*return;/);
+  assert.match(source, /response\.status\s*===\s*200/);
+  assert.match(source, /hifz-checker-shell-v7/);
+});
