@@ -32,7 +32,7 @@ async function collectWasm(directory) {
   for (const item of await readdir(directory, { withFileTypes: true })) {
     const full = path.join(directory, item.name);
     if (item.isDirectory()) found.push(...await collectWasm(full));
-    else if (item.isFile() && item.name.endsWith(".wasm")) found.push(full);
+    else if (item.isFile() && (item.name.endsWith(".wasm") || /^ort-wasm.*\.mjs$/.test(item.name))) found.push(full);
   }
   return found;
 }
