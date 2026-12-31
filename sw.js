@@ -1,4 +1,4 @@
-const CACHE_NAME='hifz-checker-shell-v6';
+const CACHE_NAME='hifz-checker-shell-v7';
 const APP_SHELL=[
   './',
   './index.html',
@@ -38,8 +38,14 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET')return;
   const url=new URL(request.url);
   if(url.origin!==self.location.origin)return;
+  // Range probes are intentionally used by the installation checker. Never
+  // cache a partial 206 response under the same URL as the full model asset.
+  if(request.headers.has('range')) {
+    event.respondWith(fetch(request));
+    return;
+  }
   event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{
-    if(response.ok&&request.url.startsWith(self.location.origin)) {
+    if(response.ok&&response.status===200&&request.url.startsWith(self.location.origin)) {
       const copy=response.clone();
       caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));
     }
