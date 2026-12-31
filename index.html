@@ -381,6 +381,23 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
     </div>
   </section>
 
+  <section class="card no-print" id="offlineAsrPanel">
+    <h2 style="margin-top:0">Offline Quran Recognition (تلاوت کی آف لائن شناخت)</h2>
+    <p class="muted">Local model installation status. This check does not start recording or download model files.</p>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+      <button id="checkOfflineAsr" class="btn-teal" type="button">Check installation</button>
+      <button id="loadOfflineAsr" class="btn-soft" type="button" disabled>Load local model</button>
+      <button id="startOfflineAsr" class="btn-soft" type="button" disabled>Start local recording</button>
+      <button id="stopOfflineAsr" class="btn-gold" type="button" disabled>Stop & transcribe</button>
+      <strong id="offlineAsrStatus" role="status" aria-live="polite">Not checked</strong>
+    </div>
+    <p id="offlineAsrDetail" class="muted" aria-live="polite">Model and ONNX runtime assets have not been checked yet.</p>
+    <p id="offlineAsrTranscript" lang="ar" dir="rtl" aria-live="polite" style="font-family:Amiri,serif;font-size:1.25rem"></p>
+    <progress id="offlineAsrProgress" max="100" value="0" style="width:100%;height:12px;accent-color:var(--teal)"></progress>
+    <p id="offlineAsrProgressText" class="muted" aria-live="polite">Waiting to start.</p>
+    <ul id="offlineAsrProblems" style="padding-inline-start:22px"></ul>
+  </section>
+
   <details class="no-print">
     <summary>Settings (ترتیبات)</summary>
     <div class="settings-body">
@@ -415,11 +432,13 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
   <div id="alert" role="alert">Loading Quran…</div>
   <div id="page" class="hide" aria-live="polite"></div>
   <p id="heard" lang="ar" aria-label="Live heard text"></p>
+  <p id="ayahSubstitutionHint" role="status" aria-live="polite" hidden style="padding:10px 12px;border:1px solid var(--gold-border);border-radius:10px;background:var(--gold-soft);color:var(--ink)"></p>
   <p id="stats"></p>
 
   <section class="card">
     <h2 style="margin-top:0">Ghalti Report Form</h2>
     <p id="summary" dir="rtl"></p>
+    <p id="reportInsights" class="muted" aria-live="polite"></p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -465,18 +484,29 @@ td.ar{direction:rtl;font-family:"Amiri Quran","Amiri",serif;font-size:1.28rem;co
   <button id="reset">Restart</button>
 </nav>
 
-<script>
+<script type="module">
+import { normalizeArabicToken, matchesArabicToken } from "./src/core/arabic-normalization.js";
+import { finalizedArabicTokens } from "./src/core/finalized-segment.js";
+import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
+import { summarizeSessionReport } from "./src/core/session-report.js";
+import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
+import { createAyahPhraseIndex, searchAyahPhraseIndex } from "./src/core/ayah-phrase-index.js";
+import { validateQuranPayload } from "./src/core/quran-integrity.js";
+import { parseTanzilSimpleText } from "./src/core/tanzil-simple-reference.js";
+import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
+import { checkLocalAsrInstallation } from "./src/core/local-asr-installation.js";
+import { createLocalRecitationTranscriber } from "./src/adapters/local-recitation-transcriber.js";
+
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
 let words=[],p=0,mistakes=0,forgot=0,flagged=-1,on=false,rec,timer,used={},ctx,surahNo=1,total=0,start=0;
 let intro=false,pre=[],report=[],talking=false,voice=new Audio(),pend,player;
 let base=[0,0,0];
+let localTranscriber=null,localModelReady=false;
 
-// Arabic normalization: strip tashkeel/harakaat, unify Alef, Ya, Ta Marbuta, Hamza
-const norm=s=>s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'')
-  .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
-  .replace(/[^\u0621-\u064A ]/g,'').trim();
+// Conservative Arabic normalization shared with the tested 2.0 core.
+const norm=normalizeArabicToken;
 
 // Huroof-e-Muqatta'at dictionary
 const letters={
@@ -490,7 +520,8 @@ const reciterId=()=>($('reciter')&&$('reciter').value)||'ar.husary';
 const clip=w=>`https://cdn.islamic.network/quran/audio/128/${reciterId()}/${w.g}.mp3`;
 
 function close(a,b){
-  if(a===b)return true;
+  if(matchesArabicToken(a,b))return true;
+  // Optional legacy leniency is explicit and disabled by default.
   if(!$('lenient').checked||b.length<5||Math.abs(a.length-b.length)>1)return false;
   let i=0;while(a[i]===b[i])i++;
   return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i);
@@ -571,6 +602,10 @@ function addReport(w,type){
 function renderReport(){
   const body=$('reportBody');
   body.textContent='';
+  const insight=summarizeSessionReport(report);
+  $('reportInsights').textContent=insight.totalEvents
+    ? `Recorded events: ${insight.totalEvents} | Unique ayahs: ${insight.uniqueAyahs} | Mistakes: ${insight.types.Mistake} | Forgot: ${insight.types.Forgot} | Skipped: ${insight.types.Skipped}`
+    : 'Session analytics will appear here when errors are recorded.';
   if(!report.length){
     const tr=document.createElement('tr');
     const td=document.createElement('td');
@@ -656,7 +691,9 @@ function advance(n){
 // ===== Taraweeh (hadr) mode: follow fast recitation, judge ayah by ayah =====
 let done=0,prevTok='',checked=0;
 const tw=()=>$('taraweeh').checked;
-const near=(a,b)=>a===b||(b.length>=4&&Math.abs(a.length-b.length)<=1&&(()=>{let i=0;while(a[i]===b[i])i++;return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)})());
+// Taraweeh tracking uses exact normalized tokens. Fuzzy matches here can silently
+// advance the cursor over a genuinely different Quranic word.
+const near=(a,b)=>matchesArabicToken(a,b);
 function track(t,unsure){
   if(p>=words.length)return true;
   if(pre.length){const k=pre.indexOf(t);if(k>=0&&k<3){pre=pre.slice(k+1);return true}if(unsure)return false;pre=[]}
@@ -666,7 +703,7 @@ function track(t,unsure){
     if(t==='بسم'){pre='الله الرحمن الرحيم'.split(' ');return true}
     if(t==='اعوذ'){pre='بالله من الشيطان الرجيم'.split(' ');return true}
     // two words in a row may jump far ahead; one long word only a little
-    if(prevTok)for(let i=p+1;i<Math.min(words.length,p+150);i++)if(near(t,words[i].n)&&near(prevTok,words[i-1].n)){at=i;words[i-1].hit=true;break}
+    if(prevTok)for(let i=p+1;i<Math.min(words.length,p+13);i++)if(near(t,words[i].n)&&near(prevTok,words[i-1].n)){at=i;words[i-1].hit=true;break}
     if(at<0&&t.length>=4&&p>0)for(let i=p+1;i<Math.min(words.length,p+4);i++)if(near(t,words[i].n)){at=i;break}
   }
   if(at<0){if(unsure)return false;prevTok=t;return true}
@@ -681,11 +718,12 @@ function judge(limit){
     let e=done;
     while(e<words.length&&words[e].ay===words[done].ay&&words[e].su===words[done].su)e++;
     if(e>limit)break;
-    const part=words.slice(done,e),miss=part.filter(w=>!w.hit&&!letters[w.n]);
-    const run=part.some((w,i)=>i&&miss.includes(w)&&miss.includes(part[i-1]));
+    const part=words.slice(done,e);
+    const coverage=evaluateAyahCoverage(part.map(w=>({hit:w.hit,letters:letters[w.n]})));
+    const miss=coverage.missing;
     checked++;
-    if(miss.length&&(run||miss.length/part.length>0.3)){
-      const {su,ay}=part[0],gone=miss.length/part.length>0.8;
+    if(coverage.shouldFlag){
+      const {su,ay}=part[0],gone=coverage.isLikelySkipped;
       mistakes++;
       miss.forEach(w=>w.el.classList.add('bad'));
       addReport({su,ay,el:{textContent:miss.map(w=>w.el.textContent).join(' ')}},gone?'Skipped':'Mistake');
@@ -742,17 +780,56 @@ function listen(){
   rec.interimResults=true;
   used={};
   rec.onresult=e=>{
-    arm();clearTimeout(pend);
+    arm();
+    clearTimeout(pend);
     for(let r=e.resultIndex;r<e.results.length;r++){
-      const res=e.results[r],tk=norm(res[0].transcript).split(/\s+/).filter(Boolean);
-      $('heard').textContent=res[0].transcript;
+      const res=e.results[r];
+      $('heard').textContent=res[0]?.transcript||'';
+
+      // Interim hypotheses change while the speaker is still reciting.
+      // Show them for feedback, but never advance the cursor or report mistakes.
+      if(!res.isFinal) continue;
+
+      const tk=finalizedArabicTokens(res)||[];
+      // Compare the finalized phrase with the same-length expected window for
+      // diagnostics only. Existing conservative word-by-word judgement remains
+      // authoritative until alignment is validated against real recitation data.
+      if(tk.length&&p<words.length){
+        const expectedTokens=words.map(w=>w.n);
+        const alignment=alignSegmentWindow(expectedTokens,tk,p,3);
+        $('heard').dataset.alignment=[
+          `matched:${alignment.matched}`,
+          `missing:${alignment.missing}`,
+          `unexpected:${alignment.unexpected}`,
+          `substitutions:${alignment.substitutions}`
+        ].join(';');
+
+        // Search the full bundled Quran reference, not only the open surah.
+        // The index is built once and reused; the warning never changes progress.
+        const current={surah:words[p].su,ayah:words[p].ay};
+        getFullQuranPhraseIndex().then(index=>{
+          if(!on||!words[p]||words[p].su!==current.surah||words[p].ay!==current.ayah)return;
+          const crossAyah=searchAyahPhraseIndex(current,index,tk);
+          const hint=$('ayahSubstitutionHint');
+          if(crossAyah.detected){
+            const labels=crossAyah.candidates.slice(0,3).map(hit=>`${hit.surah}:${hit.ayah}`).join(', ');
+            hint.hidden=false;
+            hint.textContent=crossAyah.ambiguous
+              ? `Possible phrase match in multiple Quran ayahs: ${labels}. Please review; this is not a confirmed error.`
+              : `Possible phrase from another Quran ayah (${labels}). Please review; recognition may be wrong.`;
+          }else{
+            hint.hidden=true;
+            hint.textContent='';
+          }
+        }).catch(error=>{
+          console.warn('Full-Quran phrase index unavailable',error);
+        });
+      }
       let i=used[r]||0;
-      for(;i<tk.length&&on&&!talking;i++)if(!(tw()?track:check)(tk[i],!res.isFinal&&i===tk.length-1))break;
+      for(;i<tk.length&&on&&!talking;i++){
+        if(!(tw()?track:check)(tk[i],false)) break;
+      }
       used[r]=i;
-      // Fast 500ms pending-word judgment without waiting for the next word
-      const t=tk[i];
-      if(!res.isFinal&&on&&!talking&&t&&i===tk.length-1&&words[p]&&!words[p].n.startsWith(t))
-        pend=setTimeout(()=>{if(on&&!talking){used[r]=i+1;(tw()?track:check)(t,false)}},500);
     }
   };
   rec.onerror=e=>{
@@ -871,13 +948,95 @@ $('test').onclick=async()=>{
 
 $('hide').onchange=()=>$('page').classList.toggle('hide',$('hide').checked);
 
-const get=u=>fetch('https://api.alquran.cloud/v1/'+u).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>j.data);
+const get=u=>fetch('https://api.alquran.cloud/v1/'+u).then(r=>{if(!r.ok)throw new Error('Network request failed');return r.json()}).then(j=>j.data);
+
+const QURAN_DB='hifz-checker-quran',QURAN_STORE='payloads';
+function openQuranDB(){
+  return new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return}
+    const request=indexedDB.open(QURAN_DB,1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(QURAN_STORE))request.result.createObjectStore(QURAN_STORE,{keyPath:'key'})};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error('Database open failed'));
+  });
+}
+async function quranCacheRead(key){
+  const db=await openQuranDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(QURAN_STORE,'readonly'),request=tx.objectStore(QURAN_STORE).get(key);
+    request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+    tx.oncomplete=()=>db.close();tx.onerror=()=>db.close();
+  });
+}
+async function quranCacheWrite(record){
+  const db=await openQuranDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(QURAN_STORE,'readwrite');
+    tx.objectStore(QURAN_STORE).put(record);
+    tx.oncomplete=()=>{db.close();resolve(true)};
+    tx.onerror=()=>{db.close();reject(tx.error||new Error('Cache write failed'))};
+    tx.onabort=()=>{db.close();reject(tx.error||new Error('Cache write aborted'))};
+  });
+}
+let bundledQuranReferencePromise=null;
+async function getBundledQuranReference(){
+  if(!bundledQuranReferencePromise){
+    bundledQuranReferencePromise=fetch('./data/quran-simple.txt')
+      .then(response=>{if(!response.ok)throw new Error('Bundled Quran reference unavailable');return response.text()})
+      .then(parseTanzilSimpleText)
+      .catch(error=>{bundledQuranReferencePromise=null;throw error});
+  }
+  return bundledQuranReferencePromise;
+}
+let fullQuranPhraseIndexPromise=null;
+async function getFullQuranPhraseIndex(){
+  if(!fullQuranPhraseIndexPromise){
+    fullQuranPhraseIndexPromise=getBundledQuranReference().then(reference=>{
+      const ayahs=reference.ayahs.map(item=>({
+        surah:item.surah.number,
+        ayah:item.numberInSurah,
+        tokens:item.text.split(/\\s+/).filter(Boolean)
+      }));
+      return createAyahPhraseIndex(ayahs,{minimumRun:3});
+    }).catch(error=>{fullQuranPhraseIndexPromise=null;throw error});
+  }
+  return fullQuranPhraseIndexPromise;
+}
+
+async function getQuranPayload(kind,number){
+  const key=kind+':'+number;
+  if(kind==='surah'){
+    try{
+      const reference=await getBundledQuranReference();
+      const ayahs=reference.ayahs.filter(ayah=>ayah.surah.number===number);
+      const payload={ayahs};
+      validateQuranPayload(payload,{surahNumber:number});
+      return {payload,offline:false,bundled:true};
+    }catch(referenceError){
+      console.warn('Bundled Tanzil reference unavailable; trying network/cache fallback',referenceError);
+    }
+  }
+  try{
+    const payload=await get(kind==='juz'?`juz/${number}/quran-simple`:`surah/${number}/quran-simple`);
+    validateQuranPayload(payload,{surahNumber:kind==='surah'?number:null});
+    try{await quranCacheWrite(createQuranCacheRecord(kind,number,payload))}catch(e){console.warn('Quran cache write failed',e)}
+    return {payload,offline:false};
+  }catch(networkError){
+    try{
+      const cached=await quranCacheRead(key);
+      if(!isValidQuranCacheRecord(cached,kind,number))throw new Error('No valid cached Quran data');
+      validateQuranPayload(cached.payload,{surahNumber:kind==='surah'?number:null});
+      return {payload:cached.payload,offline:true};
+    }catch(cacheError){throw new Error('No network or valid offline Quran cache',{cause:cacheError})}
+  }
+}
 
 async function load(){
   stop();player&&player.pause();$('start').disabled=true;say('Loading…');
   surahNo=+$('surah').value||1;
   try{
-    const j=+$('juz').value,d=await get(j?`juz/${j}/quran-simple`:`surah/${surahNo}/quran-simple`);
+    const j=+$('juz').value,{payload:d,offline,bundled}=await getQuranPayload(j?'juz':'surah',j||surahNo);
+    validateQuranPayload(d,{surahNumber:j?null:surahNo});
     total=d.ayahs.length;
     const from=Math.min(Math.max(+$('from').value||1,1),d.ayahs.length);$('from').value=from;
     words=[];$('page').textContent='';let prev=0;
@@ -904,7 +1063,7 @@ async function load(){
       n.textContent='﴿'+a.numberInSurah.toLocaleString('ar-EG')+'﴾';
       $('page').append(n,' ');
     });
-    reset();$('start').disabled=false;say('Ready. Press “Start reciting”.');
+    reset();$('start').disabled=false;say(bundled?'Tanzil Quran Simple reference loaded locally.':offline?'Offline mode: saved Quran text loaded. Speech recognition may still need internet.':'Ready. Quran text loaded. Press “Start reciting”.');
   }catch(e){
     say('Could not load the Quran. Check your internet and reload.','bad');
   }
@@ -919,10 +1078,120 @@ $('juz').onchange=()=>{
   start=0;$('from').value=1;load();
 };
 
-get('surah').then(list=>{
-  list.forEach(s=>$('surah').add(new Option(`${s.number}. ${s.englishName} (${s.name})`,s.number)));
-  load();
-}).catch(()=>say('Could not load the Quran. Check your internet and reload.','bad'));
+async function initializeSurahList(){
+  try{
+    const list=await get('surah');
+    list.forEach(s=>$('surah').add(new Option(`${s.number}. ${s.englishName} (${s.name})`,s.number)));
+    try{await quranCacheWrite({key:'surah-list',kind:'metadata',number:0,schemaVersion:1,savedAt:Date.now(),payload:list})}catch(e){console.warn('Surah list cache failed',e)}
+  }catch(e){
+    try{
+      const cached=await quranCacheRead('surah-list');
+      if(!cached||cached.schemaVersion!==1||!Array.isArray(cached.payload))throw e;
+      cached.payload.forEach(s=>$('surah').add(new Option(`${s.number}. ${s.englishName} (${s.name})`,s.number)));
+    }catch(cacheError){say('Surah list unavailable offline. Open once with internet to prepare the offline Quran cache.','bad');return}
+  }
+  await load();
+}
+
+$('checkOfflineAsr').addEventListener('click',async()=>{
+  const button=$('checkOfflineAsr');
+  const status=$('offlineAsrStatus');
+  const detail=$('offlineAsrDetail');
+  const list=$('offlineAsrProblems');
+  button.disabled=true;
+  status.textContent='Checking…';
+  detail.textContent='Checking local model files and ONNX Runtime assets.';
+  list.replaceChildren();
+  try{
+    const progress=$('offlineAsrProgress');
+    const progressText=$('offlineAsrProgressText');
+    progress.value=0;
+    progressText.textContent='Starting installation check…';
+    const result=await checkLocalAsrInstallation({onProgress:step=>{
+      progress.value=Math.min(99,step.percent);
+      progressText.textContent=step.phase==='complete'?'Check complete':(step.phase==='model'?'Checking model: ':'Checking runtime: ')+(step.currentPath||'');
+    }});
+    progress.value=100;
+    progressText.textContent='Check complete.';
+    status.textContent=result.ready?'Installation appears complete':'Installation incomplete';
+    status.style.color=result.ready?'var(--teal)':'var(--bad)';
+    const modelCount=result.modelFiles.filter(file=>file.ok).length;
+    const runtimeCount=result.runtimeFiles.filter(file=>file.ok).length;
+    detail.textContent='Model files: '+modelCount+'/'+result.modelFiles.length+' · Runtime assets: '+runtimeCount+'/'+result.runtimeFiles.length+(result.modelRevision?' · Revision: '+result.modelRevision:'');
+    result.problems.forEach(problem=>{
+      const item=document.createElement('li');
+      item.textContent=problem.path+': '+problem.message;
+      list.append(item);
+    });
+    $('loadOfflineAsr').disabled=!result.ready;
+    $('startOfflineAsr').disabled=true;
+    $('stopOfflineAsr').disabled=true;
+    localModelReady=false;
+    if(result.ready){
+      const item=document.createElement('li');
+      item.textContent='Required files are reachable and their reported sizes match the local inventories. Cryptographic re-verification is not performed by this browser check.';
+      list.append(item);
+    }
+  }catch(error){
+    $('offlineAsrProgressText').textContent='Check stopped before completion.';
+    status.textContent='Check failed';
+    status.style.color='var(--bad)';
+    detail.textContent=error?.message||'Unable to inspect local installation.';
+  }finally{
+    button.disabled=false;
+  }
+});
+
+$('loadOfflineAsr').addEventListener('click',async()=>{
+  const button=$('loadOfflineAsr');
+  button.disabled=true;
+  $('offlineAsrStatus').textContent='Loading local model…';
+  $('offlineAsrTranscript').textContent='';
+  try{
+    if(!localTranscriber)localTranscriber=createLocalRecitationTranscriber({device:'wasm'});
+    await localTranscriber.loadModel();
+    localModelReady=true;
+    $('offlineAsrStatus').textContent='Local model ready';
+    $('offlineAsrDetail').textContent='Offline inference model loaded. Recognition is transcript-only and has not been validated as a Tajweed judge.';
+    $('startOfflineAsr').disabled=false;
+  }catch(error){
+    localModelReady=false;
+    $('offlineAsrStatus').textContent='Model load failed';
+    $('offlineAsrDetail').textContent=error?.message||'Unable to load local model.';
+    button.disabled=false;
+  }
+});
+$('startOfflineAsr').addEventListener('click',async()=>{
+  if(!localModelReady||!localTranscriber)return;
+  try{
+    await localTranscriber.startRecording();
+    $('startOfflineAsr').disabled=true;
+    $('stopOfflineAsr').disabled=false;
+    $('offlineAsrStatus').textContent='Recording locally…';
+    $('offlineAsrDetail').textContent='Microphone active. Stop to transcribe this clip (maximum 30 seconds).';
+  }catch(error){
+    $('offlineAsrStatus').textContent='Recording could not start';
+    $('offlineAsrDetail').textContent=error?.message||'Microphone unavailable.';
+  }
+});
+$('stopOfflineAsr').addEventListener('click',async()=>{
+  $('stopOfflineAsr').disabled=true;
+  $('offlineAsrStatus').textContent='Transcribing offline…';
+  try{
+    const result=await localTranscriber.stopAndTranscribe();
+    $('offlineAsrTranscript').textContent=result.text||'No speech recognized.';
+    $('offlineAsrStatus').textContent='Offline transcription complete';
+    $('offlineAsrDetail').textContent='Transcript only. It is not automatically counted as a Hifz mistake or accepted as a verified recitation.';
+  }catch(error){
+    $('offlineAsrStatus').textContent='Offline transcription failed';
+    $('offlineAsrDetail').textContent=error?.message||'Unable to transcribe this recording.';
+  }finally{
+    $('startOfflineAsr').disabled=!localModelReady;
+    $('stopOfflineAsr').disabled=true;
+  }
+});
+
+initializeSurahList();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 

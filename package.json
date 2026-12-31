@@ -1,0 +1,15 @@
+{
+  "name": "hifz-checker",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "prepare:wasm": "node scripts/copy-onnx-wasm.mjs",
+    "download:quran-model": "node scripts/download-quran-asr-model.mjs",
+    "install:quran-asr": "node scripts/install-local-quran-asr.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.4.0"
+  }
+}

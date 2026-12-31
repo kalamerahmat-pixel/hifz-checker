@@ -1,0 +1,30 @@
+// Lazy-load Transformers.js and force all model + WASM assets to same-origin paths.
+// Missing local assets must fail closed: no CDN fallback is permitted.
+export async function createTransformersPipelineFactory({
+  importer = () => import("@huggingface/transformers"),
+  modelRoot = new URL("../../models/", import.meta.url).href,
+  wasmRoot = new URL("../../vendor/onnxruntime/", import.meta.url).href
+} = {}) {
+  const runtime = await importer();
+  if (typeof runtime.pipeline !== "function" || !runtime.env) {
+    throw new Error("Invalid Transformers.js runtime: pipeline/env exports are required");
+  }
+  if (!runtime.env.backends?.onnx?.wasm) {
+    throw new Error("Transformers.js ONNX WASM backend configuration is unavailable");
+  }
+
+  runtime.env.allowRemoteModels = false;
+  runtime.env.allowLocalModels = true;
+  runtime.env.localModelPath = modelRoot;
+  runtime.env.backends.onnx.wasm.wasmPaths = wasmRoot;
+
+  return async (task, modelPath, options = {}) => {
+    if (options.local_files_only !== true) {
+      throw new Error("Local-only model loading is mandatory");
+    }
+    return runtime.pipeline(task, modelPath, {
+      ...options,
+      local_files_only: true
+    });
+  };
+}
