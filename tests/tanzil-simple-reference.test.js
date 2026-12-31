@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { parseTanzilSimpleText, TANZIL_SIMPLE_SOURCE } from "../src/core/tanzil-simple-reference.js";
+import { parseTanzilSimpleText } from "../src/core/tanzil-simple-reference.js";
 
 test("parses the complete bundled Tanzil Simple reference", async () => {
   const source = await readFile(new URL("../data/quran-simple.txt", import.meta.url), "utf8");
@@ -17,13 +17,13 @@ test("parses the complete bundled Tanzil Simple reference", async () => {
 test("preserves Arabic text exactly, including diacritics and Quranic marks", () => {
   const source = "1|1|بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ\n" +
     "1|2|الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ\n";
-  assert.equal(parseTanzilSimpleText(source).ayahs[0].text,
+  assert.equal(parseTanzilSimpleText(source, { requireComplete: false }).ayahs[0].text,
     "بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ");
 });
 
 test("rejects duplicate ayahs and broken sequence", () => {
-  assert.throws(() => parseTanzilSimpleText("1|1|ا\n1|1|ب"), /Duplicate/);
-  assert.throws(() => parseTanzilSimpleText("1|1|ا\n1|3|ج"), /sequence break/);
+  assert.throws(() => parseTanzilSimpleText("1|1|ا\n1|1|ب", { requireComplete: false }), /Duplicate/);
+  assert.throws(() => parseTanzilSimpleText("1|1|ا\n1|3|ج", { requireComplete: false }), /sequence break/);
 });
 
 test("rejects malformed record rows", () => {
