@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const entry = require.resolve("@huggingface/transformers");
+const nodeEntry = require.resolve("@huggingface/transformers");
+const entry = path.join(path.dirname(nodeEntry), "transformers.web.js");
 const outfile = fileURLToPath(new URL("../vendor/transformers/transformers-runtime.js", import.meta.url));
 
 await build({
