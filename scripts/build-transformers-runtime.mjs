@@ -1,15 +1,24 @@
-import { createRequire } from "node:module";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-const require = createRequire(import.meta.url);
-const nodeEntry = require.resolve("@huggingface/transformers");
-const entry = path.join(path.dirname(nodeEntry), "transformers.web.js");
 const outfile = fileURLToPath(new URL("../vendor/transformers/transformers-runtime.js", import.meta.url));
 
+// Build a tiny explicit ESM facade instead of bundling the package's browser
+// entry directly. This guarantees that the deployed module exposes the two
+// public APIs consumed by the app as named exports.
+const entrySource = `
+  import { pipeline, env } from "@huggingface/transformers";
+  export { pipeline, env };
+`;
+
 await build({
-  entryPoints: [entry],
+  stdin: {
+    contents: entrySource,
+    resolveDir: process.cwd(),
+    sourcefile: "transformers-runtime-entry.js",
+    loader: "js"
+  },
   bundle: true,
   format: "esm",
   platform: "browser",
@@ -19,4 +28,4 @@ await build({
   sourcemap: false,
   legalComments: "none"
 });
-console.log("Bundled @huggingface/transformers browser runtime:", path.relative(process.cwd(), outfile));
+console.log("Bundled Transformers.js ESM facade:", path.relative(process.cwd(), outfile));
