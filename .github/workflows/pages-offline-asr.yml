@@ -36,6 +36,9 @@ jobs:
       - name: Download and verify local Quran ASR model and ONNX assets
         run: npm run install:quran-asr
 
+      - name: Bundle Transformers.js for browser use
+        run: npm run build:asr-runtime
+
       - name: Assemble Pages site
         run: |
           mkdir -p _site
@@ -52,6 +55,7 @@ jobs:
           touch _site/.nojekyll
           test -s _site/models/whisper-base-ar-quran-onnx/download-manifest.json
           test -s _site/vendor/onnxruntime/runtime-assets.json
+          test -s _site/vendor/transformers/transformers-runtime.js
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
