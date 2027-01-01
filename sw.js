@@ -1,9 +1,10 @@
-const CACHE_NAME='hifz-checker-shell-v13';
+const CACHE_NAME='hifz-checker-shell-v14';
 const APP_SHELL=[
   './',
   './index.html',
   './auth.html',
   './auth.js',
+  './user-profile.js',
   './src/core/arabic-normalization.js',
   './src/core/finalized-segment.js',
   './src/core/ayah-coverage.js',
