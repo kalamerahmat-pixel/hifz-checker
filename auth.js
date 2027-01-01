@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, sendEmailVerification, sendPasswordResetEmail, updateProfile, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { ensureStudentProfile } from "./user-profile.js";
 
 const $ = id => document.getElementById(id);
 const status = $("status");
@@ -47,7 +48,7 @@ if (!configReady) {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   onAuthStateChanged(auth, user => {
-    if (user && user.emailVerified) location.replace("./index.html");
+    if (user && (user.emailVerified || user.providerData.some(provider => provider.providerId === "google.com"))) location.replace("./index.html");
   });
 
   form.addEventListener("submit", async event => {
@@ -73,6 +74,7 @@ if (!configReady) {
           await signOut(auth);
           throw new Error("Please verify your email. A new verification link has been sent.");
         }
+        await ensureStudentProfile(app, credential.user);
         location.replace("./index.html");
       }
     } catch (error) {
@@ -86,7 +88,10 @@ if (!configReady) {
     $("googleBtn").disabled = true;
     try {
       const result = await signInWithPopup(auth, new GoogleAuthProvider());
-      if (result.user) location.replace("./index.html");
+      if (result.user) {
+        await ensureStudentProfile(app, result.user);
+        location.replace("./index.html");
+      }
     } catch (error) { message(friendlyError(error), "error"); }
     finally { $("googleBtn").disabled = false; }
   });
