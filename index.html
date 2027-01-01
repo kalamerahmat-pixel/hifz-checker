@@ -1397,7 +1397,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const signOutButton = document.getElementById("signOutBtn");
 
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
   if (!user || (!user.emailVerified && user.providerData.every(provider => provider.providerId !== "google.com"))) {
     location.replace("./auth.html");
     return;
