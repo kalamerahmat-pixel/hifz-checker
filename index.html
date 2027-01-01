@@ -1391,8 +1391,10 @@ themeBtn.onclick=()=>applyTheme(document.documentElement.getAttribute('data-them
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { ensureStudentProfile } from "./user-profile.js";
 
-const auth = getAuth(initializeApp(firebaseConfig));
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
 const signOutButton = document.getElementById("signOutBtn");
 
 onAuthStateChanged(auth, user => {
@@ -1400,7 +1402,15 @@ onAuthStateChanged(auth, user => {
     location.replace("./auth.html");
     return;
   }
-  document.documentElement.dataset.authenticated = "true";
+  try {
+    await ensureStudentProfile(app, user);
+    document.documentElement.dataset.authenticated = "true";
+  } catch (error) {
+    console.error("Unable to load account profile:", error);
+    alert(error?.message || "Your account profile could not be loaded.");
+    await signOut(auth);
+    location.replace("./auth.html");
+  }
 });
 
 signOutButton?.addEventListener("click", async () => {
