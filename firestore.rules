@@ -23,6 +23,7 @@ service cloud.firestore {
       allow list: if isTeacher() || isAdmin();
 
       allow create: if isOwner(uid)
+        && request.auth.token.email_verified == true
         && request.resource.data.keys().hasOnly([
           'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'
         ])
