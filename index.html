@@ -513,7 +513,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{
       </div>
     </div>
     <a class="kids-link" href="kids.html">ننھے حفاظ</a>
-    <a class="account-link" href="auth.html">Account / Login</a>
+    <button class="account-link" id="signOutBtn" type="button">Sign out</button>
     <button id="themeToggle" type="button" aria-label="Toggle Light/Dark mode">🌙 Dark</button>
   </header>
 
@@ -1386,5 +1386,34 @@ const savedTheme=(()=>{try{return localStorage.getItem('hifz-theme')}catch(e){re
 applyTheme(savedTheme||(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
 themeBtn.onclick=()=>applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
 </script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const auth = getAuth(initializeApp(firebaseConfig));
+const signOutButton = document.getElementById("signOutBtn");
+
+onAuthStateChanged(auth, user => {
+  if (!user || (!user.emailVerified && user.providerData.every(provider => provider.providerId !== "google.com"))) {
+    location.replace("./auth.html");
+    return;
+  }
+  document.documentElement.dataset.authenticated = "true";
+});
+
+signOutButton?.addEventListener("click", async () => {
+  signOutButton.disabled = true;
+  try {
+    await signOut(auth);
+    location.replace("./auth.html");
+  } catch (error) {
+    signOutButton.disabled = false;
+    alert("Sign out failed. Please try again.");
+  }
+});
+</script>
+
 </body>
 </html>
