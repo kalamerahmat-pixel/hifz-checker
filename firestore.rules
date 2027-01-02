@@ -14,6 +14,7 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'])
         && request.resource.data.role == 'student'
+        && request.auth.token.email_verified == true
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
@@ -22,6 +23,7 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.role == resource.data.role
         && request.resource.data.email == resource.data.email
+        && request.auth.token.email_verified == true
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.keys().hasOnly(['displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'])
         && request.resource.data.updatedAt == request.time;

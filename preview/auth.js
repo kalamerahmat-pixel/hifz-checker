@@ -102,7 +102,8 @@ if (!configReady) {
       }
       await finishGoogle((await signInWithPopup(auth, provider)).user);
     } catch (error) {
-      if (error && /popup|redirect|operation-not-supported|cancelled/i.test(String(error.code || error.message || ""))) {
+      const code = String(error?.code || error?.message || "");
+      if (error && /popup-blocked|operation-not-supported|cancelled-redirect|redirect/i.test(code)) {
         try { await finishGoogle((await signInWithPopup(auth, provider)).user); }
         catch (fallbackError) { message(friendlyError(fallbackError), "error"); }
       } else message(friendlyError(error), "error");
