@@ -95,6 +95,10 @@ if (!configReady) {
       box.classList.remove("hidden");
       out?.classList.remove("hidden");
       showDiag("auth-state", { uid: user.uid, provider: user.providerData?.[0]?.providerId });
+      // getRedirectResult() is null when Firebase has already restored a
+      // persisted session. Treat that authenticated session as a completed
+      // sign-in so users are not stranded on the auth page.
+      if (!finishing && user.isAnonymous !== true) void completeSignIn(app, user);
     } else {
       box?.classList.add("hidden");
       out?.classList.add("hidden");
