@@ -419,6 +419,7 @@ th{text-transform:none;letter-spacing:0}
       <button id="loadOfflineAsr" class="btn-soft" type="button" disabled>Load local model</button>
       <button id="startOfflineAsr" class="btn-soft" type="button" disabled>Start local recording</button>
       <button id="stopOfflineAsr" class="btn-gold" type="button" disabled>Stop & transcribe</button>
+      <button id="retryOfflineAsr" class="btn-soft" type="button" disabled>Retry</button>
       <strong id="offlineAsrStatus" role="status" aria-live="polite">Not checked</strong>
     </div>
     <p id="offlineAsrDetail" class="muted" aria-live="polite">Model and ONNX runtime assets have not been checked yet.</p>
@@ -527,6 +528,7 @@ import { parseTanzilSimpleText } from "./src/core/tanzil-simple-reference.js";
 import { createQuranCacheRecord, isValidQuranCacheRecord } from "./src/core/quran-cache.js";
 import { checkLocalAsrInstallation } from "./src/core/local-asr-installation.js";
 import { createLocalRecitationTranscriber } from "./src/adapters/local-recitation-transcriber.js";
+import { classifyAsrError } from "./src/core/asr-error-messages.js";
 
 const $=id=>document.getElementById(id);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1232,7 +1234,7 @@ $('loadOfflineAsr').addEventListener('click',async()=>{
   }catch(error){
     localModelReady=false;
     $('offlineAsrStatus').textContent='Model load failed';
-    $('offlineAsrDetail').textContent=error?.message||'Unable to load local model.';
+    $('offlineAsrDetail').textContent=classifyAsrError(error).message;
     button.disabled=false;
   }
 });
@@ -1246,7 +1248,7 @@ $('startOfflineAsr').addEventListener('click',async()=>{
     $('offlineAsrDetail').textContent='Microphone active. Stop to transcribe this clip (maximum 30 seconds).';
   }catch(error){
     $('offlineAsrStatus').textContent='Recording could not start';
-    $('offlineAsrDetail').textContent=error?.message||'Microphone unavailable.';
+    $('offlineAsrDetail').textContent=classifyAsrError(error).message;
   }
 });
 $('stopOfflineAsr').addEventListener('click',async()=>{
@@ -1259,13 +1261,14 @@ $('stopOfflineAsr').addEventListener('click',async()=>{
     $('offlineAsrDetail').textContent='Transcript only. It is not automatically counted as a Hifz mistake or accepted as a verified recitation.';
   }catch(error){
     $('offlineAsrStatus').textContent='Offline transcription failed';
-    $('offlineAsrDetail').textContent=error?.message||'Unable to transcribe this recording.';
+    $('offlineAsrDetail').textContent=classifyAsrError(error).message;
   }finally{
     $('startOfflineAsr').disabled=!localModelReady;
     $('stopOfflineAsr').disabled=true;
   }
 });
 
+$('retryOfflineAsr').addEventListener('click',()=>{$('loadOfflineAsr').click()});
 initializeSurahList();
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

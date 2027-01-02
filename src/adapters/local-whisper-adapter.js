@@ -23,6 +23,7 @@ export function createLocalWhisperAdapter({
 } = {}) {
   let pipeline = null;
   let loading = false;
+  let loadingPromise = null;
   if (pipelineFactory !== null && typeof pipelineFactory !== "function") {
     throw new TypeError("pipelineFactory must be a function when supplied");
   }
@@ -37,28 +38,32 @@ export function createLocalWhisperAdapter({
     },
     async load() {
       if (pipeline) return this.status;
-      if (loading) throw new Error("Model load already in progress");
+      if (loading && loadingPromise) return loadingPromise;
       loading = true;
-      try {
+      loadingPromise = (async () => {
+        try {
         let factory = pipelineFactory;
         if (!factory) {
           const { createTransformersPipelineFactory } = await import("./transformers-runtime.js");
           const runtime = await import("../../vendor/transformers/transformers-runtime.js?v=20261231-10");
           factory = await createTransformersPipelineFactory({ importer: async () => runtime });
         }
-        pipeline = await factory("automatic-speech-recognition", modelPath, {
-          device,
-          local_files_only: true,
-          dtype: LOCAL_QURAN_ASR_MODEL.dtype
-        });
-        if (typeof pipeline !== "function") throw new Error("ASR pipeline factory returned an invalid pipeline");
-        return "ready";
-      } catch (error) {
-        pipeline = null;
-        throw error;
-      } finally {
-        loading = false;
-      }
+          pipeline = await factory("automatic-speech-recognition", modelPath, {
+            device,
+            local_files_only: true,
+            dtype: LOCAL_QURAN_ASR_MODEL.dtype
+          });
+          if (typeof pipeline !== "function") throw new Error("ASR pipeline factory returned an invalid pipeline");
+          return "ready";
+        } catch (error) {
+          pipeline = null;
+          throw error;
+        } finally {
+          loading = false;
+          loadingPromise = null;
+        }
+      })();
+      return loadingPromise;
     },
     async transcribe(audio, options = {}) {
       if (!pipeline) throw new Error("Load the local model before transcription");
