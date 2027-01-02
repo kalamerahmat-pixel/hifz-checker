@@ -48,3 +48,30 @@ export function mapAuthError(error) {
   if (error?.message && !code) return { code: "app", message: String(error.message) };
   return { code: code || "unknown", message: "Sign-in failed. Check your connection and try again." };
 }
+
+/**
+ * Build a readable diagnostic line for the redirect / sign-in path so failures
+ * are never silent. Never includes tokens or secrets.
+ */
+export function describeAuthDiagnostic(step, detail = {}) {
+  const parts = ["step=" + step];
+  for (const key of Object.keys(detail)) {
+    const value = detail[key];
+    if (value === undefined || value === null || value === "") continue;
+    parts.push(key + "=" + String(value).slice(0, 120));
+  }
+  return parts.join(" | ");
+}
+
+/**
+ * Decide the outcome after a redirect result resolves.
+ * - "navigate": signed-in user with profile ok
+ * - "error": show a message
+ * - "stay": no pending redirect
+ */
+export function resolveRedirectOutcome(result, error) {
+  if (error) return { action: "error", code: String(error?.code || "redirect-error"), message: mapAuthError(error).message };
+  const plan = planAfterRedirect(result);
+  if (plan.action === "navigate") return { action: "navigate", user: plan.user };
+  return { action: "stay", reason: plan.reason };
+}

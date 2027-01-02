@@ -1,4 +1,4 @@
-const CACHE_NAME='hifz-checker-shell-v12';
+const CACHE_NAME='hifz-checker-shell-v13';
 const APP_SHELL=[
   './',
   './index.html',
@@ -45,6 +45,20 @@ self.addEventListener('fetch',event=>{
   // cache a partial 206 response under the same URL as the full model asset.
   if(request.headers.has('range')) {
     event.respondWith(fetch(request));
+    return;
+  }
+  // Navigation and auth pages must always get fresh code from the network so a
+  // cached auth.js can never replay a stale redirect flow; fall back to cache
+  // only when offline.
+  const isNavigation=request.mode==='navigate'||url.pathname.endsWith('/preview/auth.html')||url.pathname.endsWith('/preview/auth.js');
+  if(isNavigation){
+    event.respondWith(fetch(request).then(response=>{
+      if(response.ok&&response.status===200) {
+        const copy=response.clone();
+        caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));
+      }
+      return response;
+    }).catch(()=>caches.match(request).then(cached=>cached||Response.error())));
     return;
   }
   event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{

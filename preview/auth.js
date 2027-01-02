@@ -2,10 +2,11 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, sendEmailVerification, sendPasswordResetEmail, updateProfile, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { ensureStudentProfile } from "./user-profile.js";
-import { planAfterRedirect, googleProviderParameters, mapAuthError, AUTH_REDIRECT_TARGET } from "../src/core/auth-flow.js";
+import { planAfterRedirect, resolveRedirectOutcome, googleProviderParameters, mapAuthError, describeAuthDiagnostic, AUTH_REDIRECT_TARGET } from "../src/core/auth-flow.js";
 
 const $ = id => document.getElementById(id);
 const status = $("status");
+const diag = $("authDiag");
 const form = $("authForm");
 let mode = "login";
 let auth;
@@ -13,6 +14,11 @@ let finishing = false;
 const configReady = firebaseConfig && firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_") && firebaseConfig.projectId && !firebaseConfig.projectId.startsWith("YOUR_");
 
 function message(text, kind="") { status.textContent = text; status.className = "status " + kind; }
+function showDiag(step, detail) {
+  const line = describeAuthDiagnostic(step, detail);
+  console.error("[auth]", line);
+  if (diag) { diag.textContent = line; diag.hidden = false; }
+}
 function setMode(next) {
   mode = next;
   $("loginTab").classList.toggle("active", mode === "login");
@@ -29,20 +35,31 @@ $("signupTab").addEventListener("click", () => setMode("signup"));
 function showError(error) {
   const mapped = mapAuthError(error);
   message(mapped.message, "error");
+  showDiag("error", { code: mapped.code, message: error?.message });
 }
 
 // Create/load the Firestore profile for a signed-in Google or email user, then
 // return to the app. Guarded so the redirect result and auth observer never
-// race into a double navigation.
+// race into a double navigation. Profile problems never block a signed-in
+// Google user from entering the app; the app reads the profile when needed.
 async function completeSignIn(app, user) {
   if (!user || finishing) return;
   finishing = true;
   try {
     await ensureStudentProfile(app, user);
+    showDiag("profile", { uid: user.uid, ok: true });
     location.replace(AUTH_REDIRECT_TARGET);
   } catch (error) {
-    finishing = false;
-    showError(error);
+    const code = String(error?.code || "");
+    showDiag("profile-failed", { code, message: error?.message });
+    if (code === "permission-denied") {
+      // Rules not deployed / denied: tell the user, but still let them in.
+      message("Signed in, but your profile could not be saved (Firestore rules). Continuing to the app.", "success");
+      location.replace(AUTH_REDIRECT_TARGET);
+    } else {
+      finishing = false;
+      showError(error);
+    }
   }
 }
 
@@ -55,12 +72,18 @@ if (!configReady) {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
 
-  // Handle the return from signInWithRedirect. This runs on every page load;
-  // if there is no pending redirect it resolves to null and we stay put.
+  // Handle the return from signInWithRedirect. Runs on every page load; if
+  // there is no pending redirect it resolves to null and we stay put.
+  showDiag("init", { authDomain: firebaseConfig.authDomain, origin: location.origin, path: location.pathname });
   getRedirectResult(auth).then(result => {
-    const plan = planAfterRedirect(result);
-    if (plan.action === "navigate") return completeSignIn(app, plan.user);
-  }).catch(error => showError(error));
+    const outcome = resolveRedirectOutcome(result);
+    showDiag("redirect-result", { action: outcome.action, reason: outcome.reason, uid: result?.user?.uid });
+    if (outcome.action === "navigate") return completeSignIn(app, outcome.user);
+    if (outcome.action === "error") { message(outcome.message, "error"); }
+  }).catch(error => {
+    showDiag("redirect-error", { code: error?.code, message: error?.message });
+    showError(error);
+  });
 
   // Persisted sessions: show who is signed in and allow sign-out. Navigation
   // happens only after a fresh sign-in (redirect result, Google button, form).
@@ -71,9 +94,11 @@ if (!configReady) {
       box.textContent = "Signed in as " + (user.email || user.displayName || user.uid);
       box.classList.remove("hidden");
       out?.classList.remove("hidden");
+      showDiag("auth-state", { uid: user.uid, provider: user.providerData?.[0]?.providerId });
     } else {
       box?.classList.add("hidden");
       out?.classList.add("hidden");
+      showDiag("auth-state", { uid: null });
     }
   });
 
@@ -118,11 +143,13 @@ if (!configReady) {
       await signInWithRedirect(auth, provider);
     } catch (error) {
       const code = String(error?.code || error?.message || "");
+      showDiag("google-redirect-error", { code, message: error?.message });
       if (/operation-not-supported|redirect|popup-blocked/i.test(code) && typeof signInWithPopup === "function") {
         try {
           const result = await signInWithPopup(auth, provider);
           await completeSignIn(app, result.user);
         } catch (fallbackError) {
+          showDiag("google-popup-error", { code: fallbackError?.code, message: fallbackError?.message });
           showError(fallbackError);
         }
       } else {
