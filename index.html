@@ -517,6 +517,8 @@ import { tokenizeArabic, normalizeArabicToken, matchesArabicToken } from "./src/
 import { evaluateAyahCoverage } from "./src/core/ayah-coverage.js";
 import { summarizeSessionReport } from "./src/core/session-report.js";
 import { alignSegmentWindow } from "./src/core/segment-window-aligner.js";
+import { classifyRecitationDiagnostics, formatRecitationDiagnostics } from "./src/core/recitation-diagnostics.js";
+import { resolveMistakePlaybackWord, buildAyahAudioUrl } from "./src/core/ayah-playback.js";
 import { createAyahPhraseIndex, searchAyahPhraseIndex } from "./src/core/ayah-phrase-index.js";
 import { validateQuranPayload } from "./src/core/quran-integrity.js";
 import { parseTanzilSimpleText } from "./src/core/tanzil-simple-reference.js";
@@ -589,10 +591,14 @@ function quiet(){
 
 function correct(w=words[p]){
   if(!$('speak').checked||!w)return;
+  // Always play from the beginning of the ayah containing the mistake so the
+  // student hears the full correct verse, not a mid-ayah fragment.
+  const playWord=resolveMistakePlaybackWord(words,words.indexOf(w))||w;
   quiet();talking=true;clearTimeout(timer);
   if(rec){rec.onend=rec.onresult=null;rec.abort()}
   const resume=()=>{quiet();flagged=-1;stray=false;if(on&&p>=words.length){stop();return}if(on){say('Listening…');listen();arm()}};
-  if(voice.src!==clip(w))voice.src=clip(w);else voice.currentTime=0;
+  const url=buildAyahAudioUrl(playWord,reciterId())||clip(playWord);
+  if(voice.src!==url)voice.src=url;else voice.currentTime=0;
   voice.onended=voice.onerror=resume;
   voice.defaultPlaybackRate=voice.playbackRate=+$('rate').value;
   setTimeout(()=>{if(talking&&on)voice.play().catch(resume)},150);
@@ -853,6 +859,11 @@ function listen(){
           `unexpected:${alignment.unexpected}`,
           `substitutions:${alignment.substitutions}`
         ].join(';');
+        // Advisory only: per-word skipped/substitution hints for review, never
+        // fed back into the authoritative word-by-word judgement below.
+        $('heard').dataset.diagnostics=formatRecitationDiagnostics(
+          classifyRecitationDiagnostics(alignment.operations)
+        );
 
         // Search the full bundled Quran reference, not only the open surah.
         // The index is built once and reused; the warning never changes progress.
