@@ -42,4 +42,4 @@ Please check updates at: https://tanzil.net/updates/
 
 ## Current integration status
 
-The repository has an exact text-comparison utility, but the official Tanzil reference file has not yet been added. No full-Quran comparison has been run. Do not label the application Quran-text-verified until the official file is obtained, its original checksum recorded, all 6,236 ayahs are mapped, and the comparison report is reviewed.
+A bundled Tanzil Simple Version 1.1 file exists at `data/quran-simple.txt` and passed structural verification (6,236 ayahs, 114 surahs; see `uploaded-simple-structural-verification.md`). That file is the Simple edition, not the Uthmani edition described above, and no full-Quran comparison against an independently obtained Uthmani master copy has been run. Do not label the application Quran-text-verified until the official Uthmani file is obtained, its original checksum recorded, all 6,236 ayahs are mapped, and the comparison report is reviewed.

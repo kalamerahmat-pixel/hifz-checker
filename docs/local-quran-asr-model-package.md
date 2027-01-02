@@ -34,7 +34,7 @@ The Transformers.js runtime is configured with `env.localModelPath` pointing at 
 
 - The weights alone are about 97.8 MB; the full package is larger.
 - Do not commit the binary weights through the GitHub Contents API.
-- No SHA-256 checksums are supplied by this manifest. File-list validation is not tamper/integrity verification.
+- The downloader records upstream SHA-256 (LFS files) or Git blob SHA-1 (ordinary Git files) plus byte size in `download-manifest.json` and verifies them at install time. The browser installation checker verifies reachability and manifest shape only; it does not re-hash assets in the browser.
 - The app must not fall back to remote model downloads during inference.
 - Model output is transcription only, not Tajweed judgement or an authoritative Hifz error decision.
 - Confirm the exact Transformers.js local directory resolution and run a real offline browser smoke test before declaring the model installed.

@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Generated offline ASR assets (large binaries, built in CI)
+models/
+vendor/
+
+# Build/deploy output
+_site/
+
+# OS / editor
+.DS_Store
+Thumbs.db
