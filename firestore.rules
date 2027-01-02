@@ -37,5 +37,16 @@ service cloud.firestore {
     match /classes/{teacherUid} {
       allow read, write: if request.auth != null && request.auth.uid == teacherUid;
     }
+    // Each student's progress is private to that student (and read-only to a linked teacher).
+    match /users/{uid}/progress/{day} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid || get(/databases/$(database)/documents/users/$(uid)).data.teacherUid == request.auth.uid);
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['words', 'mistakes', 'forgot', 'updatedAt'])
+        && request.resource.data.words is int && request.resource.data.words >= 0
+        && request.resource.data.mistakes is int && request.resource.data.mistakes >= 0
+        && request.resource.data.forgot is int && request.resource.data.forgot >= 0;
+    }
+
   }
 }
