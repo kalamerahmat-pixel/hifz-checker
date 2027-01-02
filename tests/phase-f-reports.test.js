@@ -10,7 +10,7 @@ test("student dashboard exposes an explicit signed-in sync action", async () => 
   assert.match(html, /id="syncBtn"/);
   assert.match(js, /syncBtn"\)\.addEventListener\("click",syncProgress\)/);
   assert.match(js, /canSync\(currentUser\)/);
-  assert.match(js, /users", currentUser\.uid, "progress", row\.date/);
+  assert.match(js, /users",currentUser\.uid,"progress",row\.date/);
 });
 
 test("teacher dashboard reads linked students' progress and displays totals", async () => {
