@@ -68,7 +68,7 @@ test("loads the bundled Transformers.js package exports, not the wrapper module"
     new URL("../src/adapters/local-whisper-adapter.js", import.meta.url),
     "utf8"
   );
-  assert.ok(source.includes('import("../../vendor/transformers/transformers-runtime.js?v=20261231-10")'));
+  assert.ok(source.includes('import("../../vendor/transformers/transformers-runtime.js?v=20270102-11")'));
   assert.match(source, /importer:\s*async\s*\(\)\s*=>\s*runtime/);
 });
 

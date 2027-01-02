@@ -18,7 +18,7 @@ test("loads through injected local runtime and transcribes Float32 audio", async
   const adapter = createLocalWhisperAdapter({
     pipelineFactory: async (task, path, options) => {
       called = task === "automatic-speech-recognition" && path === LOCAL_ASR_MODEL_PATH && options.local_files_only === true;
-      return async () => ({ text: "بسم الله" });
+      return Object.assign(async () => ({ text: "بسم الله" }), { processor: { feature_extractor: {}, tokenizer: {} } });
     }
   });
   assert.equal(adapter.status, "idle");
@@ -33,7 +33,7 @@ test("loads through injected local runtime and transcribes Float32 audio", async
 });
 
 test("rejects transcription before model load and invalid audio", async () => {
-  const adapter = createLocalWhisperAdapter({ pipelineFactory: async () => async () => ({ text: "الله" }) });
+  const adapter = createLocalWhisperAdapter({ pipelineFactory: async () => Object.assign(async () => ({ text: "الله" }), { processor: { feature_extractor: {}, tokenizer: {} } }) });
   await assert.rejects(() => adapter.transcribe(new Float32Array(10)), /Load the local model/);
   await adapter.load();
   await assert.rejects(() => adapter.transcribe([]), /Float32Array/);
@@ -44,7 +44,7 @@ test("surfaces model loading failures and permits retry", async () => {
   const adapter = createLocalWhisperAdapter({ pipelineFactory: async () => {
     attempts++;
     if (attempts === 1) throw new Error("missing local model files");
-    return async () => ({ text: "الله" });
+    return Object.assign(async () => ({ text: "الله" }), { processor: { feature_extractor: {}, tokenizer: {} } });
   }});
   await assert.rejects(() => adapter.load(), /missing local model files/);
   assert.equal(adapter.status, "idle");
@@ -58,6 +58,6 @@ test("browser adapter imports the generated same-origin Transformers bundle", as
     new URL("../src/adapters/local-whisper-adapter.js", import.meta.url),
     "utf8"
   );
-  assert.ok(source.includes('import("../../vendor/transformers/transformers-runtime.js?v=20261231-10")'));
+  assert.ok(source.includes('import("../../vendor/transformers/transformers-runtime.js?v=20270102-11")'));
   assert.ok(source.includes('import("./transformers-runtime.js")'));
 });
