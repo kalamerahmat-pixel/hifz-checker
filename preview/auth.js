@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, sendEmailVerification, sendPasswordResetEmail, updateProfile, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, sendEmailVerification, sendPasswordResetEmail, updateProfile, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { ensureStudentProfile } from "./user-profile.js";
 
@@ -84,16 +84,29 @@ if (!configReady) {
     }
   });
 
+  // Android Chrome blocks popups; prefer redirect flow and fall back to popup
+  // only when redirect is unavailable or fails before leaving the page.
+  const finishGoogle = async user => {
+    if (!user) return;
+    await ensureStudentProfile(app, user);
+    location.replace("../index.html");
+  };
+  getRedirectResult(auth).then(result => finishGoogle(result?.user)).catch(error => message(friendlyError(error), "error"));
   $("googleBtn").addEventListener("click", async () => {
     $("googleBtn").disabled = true;
+    const provider = new GoogleAuthProvider();
     try {
-      const result = await signInWithPopup(auth, new GoogleAuthProvider());
-      if (result.user) {
-        await ensureStudentProfile(app, result.user);
-        location.replace("../index.html");
+      if (typeof signInWithRedirect === "function") {
+        await signInWithRedirect(auth, provider);
+        return;
       }
-    } catch (error) { message(friendlyError(error), "error"); }
-    finally { $("googleBtn").disabled = false; }
+      await finishGoogle((await signInWithPopup(auth, provider)).user);
+    } catch (error) {
+      if (error && /popup|redirect|operation-not-supported|cancelled/i.test(String(error.code || error.message || ""))) {
+        try { await finishGoogle((await signInWithPopup(auth, provider)).user); }
+        catch (fallbackError) { message(friendlyError(fallbackError), "error"); }
+      } else message(friendlyError(error), "error");
+    } finally { $("googleBtn").disabled = false; }
   });
 
   $("resetBtn").addEventListener("click", async () => {
