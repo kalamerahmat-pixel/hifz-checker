@@ -52,11 +52,12 @@ test("auth.js guards redirect completion and keeps sign-out available", async ()
   assert.ok(auth.includes("signOut(auth)"));
   assert.ok(html.includes('id="signOutBtn"'));
   assert.ok(html.includes('id="signedInAs"'));
-  // Observer must not auto-navigate (prevents redirect loops / broken logout).
-    const obsStart = auth.indexOf("onAuthStateChanged(auth, user =>");
-  const obsBlock = auth.slice(obsStart, obsStart + 500);
-  assert.equal(obsBlock.includes("completeSignIn"), false);
-  assert.equal(obsBlock.includes("location.replace"), false);
+  // A restored authenticated session must complete sign-in even when
+  // getRedirectResult() is null; this prevents the sign-in page loop.
+  const obsStart = auth.indexOf("onAuthStateChanged(auth, user =>");
+  const obsBlock = auth.slice(obsStart, obsStart + 700);
+  assert.ok(obsBlock.includes("completeSignIn(app, user)"));
+  assert.ok(obsBlock.includes("user.isAnonymous !== true"));
 });
 
 test("new Google user registration and existing Google user login both complete the profile step", async () => {
