@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student Dashboard | Hifz Checker</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;padding:20px;background:#f3f7f4;color:#18332b}main{max-width:720px;margin:auto}.card{background:#fff;border:1px solid #e0e9e3;border-radius:16px;padding:16px;margin:12px 0}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #e0e9e3;min-height:44px}button{background:#087b68;color:#fff;border:0;cursor:pointer}.row{display:flex;gap:8px;flex-wrap:wrap}</style>
+</head><body><main>
+<h1>Student Dashboard</h1>
+<p>Your recitation progress. Guest mode still works without signing in.</p>
+<div class="card"><h2>Link to teacher</h2><div class="row"><input id="teacherLink" placeholder="Teacher UID:CLASS-CODE" maxlength="80"><button id="linkBtn" type="button">Link</button></div><p id="status" role="status"></p></div>
+<div class="card"><h2>My progress</h2><pre id="progress">No sessions yet.</pre></div>
+<p><a href="../index.html">Back to recitation</a></p>
+</main><script type="module" src="./student.js"></script></body></html>
