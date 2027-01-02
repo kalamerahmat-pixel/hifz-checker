@@ -45,7 +45,7 @@ export function createLocalWhisperAdapter({
         let factory = pipelineFactory;
         if (!factory) {
           const { createTransformersPipelineFactory } = await import("./transformers-runtime.js");
-          const runtime = await import("../../vendor/transformers/transformers-runtime.js?v=20261231-10");
+          const runtime = await import("../../vendor/transformers/transformers-runtime.js?v=20270102-11");
           factory = await createTransformersPipelineFactory({ importer: async () => runtime });
         }
           pipeline = await factory("automatic-speech-recognition", modelPath, {
@@ -54,6 +54,12 @@ export function createLocalWhisperAdapter({
             dtype: LOCAL_QURAN_ASR_MODEL.dtype
           });
           if (typeof pipeline !== "function") throw new Error("ASR pipeline factory returned an invalid pipeline");
+        // Real Transformers.js pipelines are callables that own a `processor`
+        // property (possibly null). Reject a missing/incomplete processor now so
+        // recording is never enabled when transcription would fail later.
+        if (Object.hasOwn(pipeline, "processor") && (!pipeline.processor || !pipeline.processor.feature_extractor || !pipeline.processor.tokenizer)) {
+          throw new Error("Local ASR processor is incomplete (missing feature extractor or tokenizer). Check that preprocessor_config.json and tokenizer files are served from the same origin.");
+        }
           return "ready";
         } catch (error) {
           pipeline = null;
