@@ -21,7 +21,7 @@ test("auth uses Android-safe redirect flow with popup fallback", async () => {
   assert.ok(auth.includes("signInWithRedirect(auth, provider)"));
   assert.ok(auth.includes("getRedirectResult(auth)"));
   assert.ok(auth.includes("signInWithPopup(auth, provider)"));
-  assert.ok(auth.includes('location.replace("../index.html")'));
+  assert.ok(auth.includes('location.replace(AUTH_REDIRECT_TARGET)'));
 });
 
 test("auth module never stores secrets or service-account keys", async () => {

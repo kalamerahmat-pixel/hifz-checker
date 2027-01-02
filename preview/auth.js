@@ -2,12 +2,14 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, sendEmailVerification, sendPasswordResetEmail, updateProfile, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { ensureStudentProfile } from "./user-profile.js";
+import { planAfterRedirect, googleProviderParameters, mapAuthError, AUTH_REDIRECT_TARGET } from "../src/core/auth-flow.js";
 
 const $ = id => document.getElementById(id);
 const status = $("status");
 const form = $("authForm");
 let mode = "login";
 let auth;
+let finishing = false;
 const configReady = firebaseConfig && firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_") && firebaseConfig.projectId && !firebaseConfig.projectId.startsWith("YOUR_");
 
 function message(text, kind="") { status.textContent = text; status.className = "status " + kind; }
@@ -24,19 +26,24 @@ function setMode(next) {
 $("loginTab").addEventListener("click", () => setMode("login"));
 $("signupTab").addEventListener("click", () => setMode("signup"));
 
-function friendlyError(error) {
-  const map = {
-    "auth/invalid-email":"Enter a valid email address.",
-    "auth/user-not-found":"No account found for this email.",
-    "auth/wrong-password":"Incorrect email or password.",
-    "auth/invalid-credential":"Email or password is incorrect.",
-    "auth/email-already-in-use":"An account already exists with this email.",
-    "auth/weak-password":"Use a stronger password (at least 8 characters).",
-    "auth/popup-closed-by-user":"Google sign-in was cancelled.",
-    "auth/unauthorized-domain":"Add this website domain in Firebase Authentication → Settings → Authorized domains.",
-    "auth/too-many-requests":"Too many attempts. Wait and try again."
-  };
-  return map[error.code] || "Authentication failed. Check your connection and Firebase settings, then try again.";
+function showError(error) {
+  const mapped = mapAuthError(error);
+  message(mapped.message, "error");
+}
+
+// Create/load the Firestore profile for a signed-in Google or email user, then
+// return to the app. Guarded so the redirect result and auth observer never
+// race into a double navigation.
+async function completeSignIn(app, user) {
+  if (!user || finishing) return;
+  finishing = true;
+  try {
+    await ensureStudentProfile(app, user);
+    location.replace(AUTH_REDIRECT_TARGET);
+  } catch (error) {
+    finishing = false;
+    showError(error);
+  }
 }
 
 if (!configReady) {
@@ -47,8 +54,27 @@ if (!configReady) {
 } else {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
+
+  // Handle the return from signInWithRedirect. This runs on every page load;
+  // if there is no pending redirect it resolves to null and we stay put.
+  getRedirectResult(auth).then(result => {
+    const plan = planAfterRedirect(result);
+    if (plan.action === "navigate") return completeSignIn(app, plan.user);
+  }).catch(error => showError(error));
+
+  // Persisted sessions: show who is signed in and allow sign-out. Navigation
+  // happens only after a fresh sign-in (redirect result, Google button, form).
   onAuthStateChanged(auth, user => {
-    if (user && (user.emailVerified || user.providerData.some(provider => provider.providerId === "google.com"))) location.replace("../index.html");
+    const box = $("signedInAs");
+    const out = $("signOutBtn");
+    if (user && box) {
+      box.textContent = "Signed in as " + (user.email || user.displayName || user.uid);
+      box.classList.remove("hidden");
+      out?.classList.remove("hidden");
+    } else {
+      box?.classList.add("hidden");
+      out?.classList.add("hidden");
+    }
   });
 
   form.addEventListener("submit", async event => {
@@ -74,40 +100,43 @@ if (!configReady) {
           await signOut(auth);
           throw new Error("Please verify your email. A new verification link has been sent.");
         }
-        await ensureStudentProfile(app, credential.user);
-        location.replace("../index.html");
+        await completeSignIn(app, credential.user);
       }
     } catch (error) {
-      message(error.message && !error.code ? error.message : friendlyError(error), "error");
+      showError(error);
     } finally {
       $("submitBtn").disabled = false;
     }
   });
 
-  // Android Chrome blocks popups; prefer redirect flow and fall back to popup
-  // only when redirect is unavailable or fails before leaving the page.
-  const finishGoogle = async user => {
-    if (!user) return;
-    await ensureStudentProfile(app, user);
-    location.replace("../index.html");
-  };
-  getRedirectResult(auth).then(result => finishGoogle(result?.user)).catch(error => message(friendlyError(error), "error"));
   $("googleBtn").addEventListener("click", async () => {
     $("googleBtn").disabled = true;
+    message("Opening Google sign-in…");
     const provider = new GoogleAuthProvider();
+    provider.setCustomParameters(googleProviderParameters());
     try {
-      if (typeof signInWithRedirect === "function") {
-        await signInWithRedirect(auth, provider);
-        return;
-      }
-      await finishGoogle((await signInWithPopup(auth, provider)).user);
+      await signInWithRedirect(auth, provider);
     } catch (error) {
       const code = String(error?.code || error?.message || "");
-      if (error && /popup-blocked|operation-not-supported|cancelled-redirect|redirect/i.test(code)) {
-        try { await finishGoogle((await signInWithPopup(auth, provider)).user); }
-        catch (fallbackError) { message(friendlyError(fallbackError), "error"); }
-      } else message(friendlyError(error), "error");
-    } finally { $("googleBtn").disabled = false; }
+      if (/operation-not-supported|redirect|popup-blocked/i.test(code) && typeof signInWithPopup === "function") {
+        try {
+          const result = await signInWithPopup(auth, provider);
+          await completeSignIn(app, result.user);
+        } catch (fallbackError) {
+          showError(fallbackError);
+        }
+      } else {
+        showError(error);
+      }
+      $("googleBtn").disabled = false;
+    }
+  });
+
+  $("signOutBtn")?.addEventListener("click", async () => {
+    try {
+      await signOut(auth);
+      message("Signed out.", "success");
+    } catch (error) { showError(error); }
   });
 
   $("resetBtn").addEventListener("click", async () => {
@@ -116,6 +145,6 @@ if (!configReady) {
     try {
       await sendPasswordResetEmail(auth, email);
       message("Password reset link sent. Check your inbox.", "success");
-    } catch (error) { message(friendlyError(error), "error"); }
+    } catch (error) { showError(error); }
   });
 }

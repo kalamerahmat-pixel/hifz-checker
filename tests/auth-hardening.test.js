@@ -21,7 +21,7 @@ test("Firestore rules require a verified email on profile create and update", as
 
 test("auth does not retry a popup the user deliberately closed", async () => {
   const auth = await read("preview/auth.js");
-  const retryLine = auth.split("\n").find(line => line.includes("cancelled-redirect"));
+  const retryLine = auth.split("\n").find(line => line.includes("operation-not-supported|redirect|popup-blocked"));
   assert.ok(retryLine);
   assert.equal(/popup-closed-by-user/.test(retryLine), false);
   assert.ok(retryLine.includes("popup-blocked"));
