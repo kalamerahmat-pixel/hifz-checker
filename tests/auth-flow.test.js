@@ -46,7 +46,7 @@ test("auth.js guards redirect completion and keeps sign-out available", async ()
   const auth = await readFile(new URL("../preview/auth.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../preview/auth.html", import.meta.url), "utf8");
   assert.ok(auth.includes("getRedirectResult(auth)"));
-  assert.ok(auth.includes("planAfterRedirect(result)"));
+  assert.ok(auth.includes("resolveRedirectOutcome(result)"));
   assert.ok(auth.includes("provider.setCustomParameters(googleProviderParameters())"));
   assert.ok(auth.includes("finishing"));
   assert.ok(auth.includes("signOut(auth)"));
@@ -83,4 +83,46 @@ test("Firestore rules keep profile ownership and role escalation blocked", async
   assert.ok(rules.includes("request.resource.data.role == resource.data.role"));
   assert.ok(rules.includes("request.resource.data.role == 'student'"));
   assert.ok(rules.includes("allow read, write: if false;"));
+});
+
+test("redirect outcome distinguishes navigate, stay, and error", async () => {
+  const { resolveRedirectOutcome } = await import("../src/core/auth-flow.js");
+  assert.equal(resolveRedirectOutcome({ user: { uid: "u1" } }).action, "navigate");
+  assert.equal(resolveRedirectOutcome(null).action, "stay");
+  assert.equal(resolveRedirectOutcome(undefined).action, "stay");
+  const err = resolveRedirectOutcome(null, { code: "auth/unauthorized-domain" });
+  assert.equal(err.action, "error");
+  assert.match(err.message, /Authorized domains/);
+});
+
+test("diagnostic line is readable and never includes secrets", async () => {
+  const { describeAuthDiagnostic } = await import("../src/core/auth-flow.js");
+  const line = describeAuthDiagnostic("redirect-result", { action: "stay", reason: "no-redirect-user", uid: null, empty: "" });
+  assert.ok(line.startsWith("step=redirect-result"));
+  assert.ok(line.includes("action=stay"));
+  assert.equal(line.includes("undefined"), false);
+  assert.equal(line.includes("null"), false);
+});
+
+test("auth.js surfaces Firebase diagnostics and never silently returns to sign-in", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const auth = await readFile(new URL("../preview/auth.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../preview/auth.html", import.meta.url), "utf8");
+  assert.ok(auth.includes("showDiag(\"redirect-result\""));
+  assert.ok(auth.includes("showDiag(\"redirect-error\""));
+  assert.ok(auth.includes("showDiag(\"profile-failed\""));
+  assert.ok(auth.includes("resolveRedirectOutcome(result)"));
+  assert.ok(html.includes('id="authDiag"'));
+  // Firestore rules denial must not trap the user on the sign-in page.
+  assert.ok(auth.includes("code === \"permission-denied\""));
+  assert.ok(auth.includes("location.replace(AUTH_REDIRECT_TARGET)"));
+});
+
+test("service worker serves navigation and auth fresh from network (no stale redirect replay)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const sw = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  assert.ok(sw.includes("hifz-checker-shell-v13"));
+  assert.ok(sw.includes("isNavigation"));
+  assert.ok(sw.includes("request.mode==='navigate'"));
+  assert.ok(sw.includes("preview/auth.js"));
 });
