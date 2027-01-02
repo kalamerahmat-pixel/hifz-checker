@@ -1,8 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, updateDoc, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { parseStudentLink } from "../src/core/class-linking.js";
+import { buildProgressPayload, canSync } from "../src/core/progress-sync.js";
 
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
@@ -24,3 +25,16 @@ $("linkBtn").addEventListener("click", async () => {
     $("status").textContent = "Linked to teacher " + parsed.teacherUid + ".";
   } catch (error) { $("status").textContent = error?.message || "Could not link."; }
 });
+
+// Cloud sync is opt-in: guests never reach this code path.
+async function syncProgress() {
+  if (!canSync(currentUser)) return;
+  const history = (() => { try { return JSON.parse(localStorage.getItem("days")) || {}; } catch { return {}; } })();
+  const payload = buildProgressPayload(history);
+  const batch = writeBatch(db);
+  for (const row of payload.sessions) {
+    batch.set(doc(db, "users", currentUser.uid, "progress", row.date), { words: row.words, mistakes: row.mistakes, forgot: row.forgot, updatedAt: serverTimestamp() });
+  }
+  await batch.commit();
+  $("progress").textContent = "Synced " + payload.sessions.length + " session(s).";
+}
